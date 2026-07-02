@@ -10,6 +10,7 @@ venv:
 install:
 	$(PIP) install --upgrade pip
 	pip install -r requirements.txt
+# 	pip install -U pydantic
 
 run:
 	$(PYTHON) fly_in.py config.txt
