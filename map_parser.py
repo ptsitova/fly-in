@@ -78,14 +78,15 @@ def parse_zone(zone_str: str, start_end_hub: bool = False) -> Zone:
     x = int(parts[1])
     y = int(parts[2])
 
-    # --------------------------------------------------- Define default values
-    color = None
-    zone_type = "normal"
-    max_drones = 1 if not start_end_hub else None  # Not for start/endhub
+    # # ------------------------------------------------- Define default values
+    # color = None
+    # zone_type = "normal"
+    # max_drones = 1 if not start_end_hub else None  # Not for start/endhub
 
     # ---------------------------------------------------------- Parse metadata
     metadata_parts = parts[3:] if len(parts) > 3 else []
     for metadata in metadata_parts:
+    # -------------------------------------------------------- Check the syntax
         if not (metadata.startswith("[") and metadata.endswith("]")):
             raise ConfigError(f"Invalid metadata format in zone '{zone_str}'. "
                               "Expected [key=value key=value].")
@@ -94,31 +95,33 @@ def parse_zone(zone_str: str, start_end_hub: bool = False) -> Zone:
         if "=" not in metadata_content:
             raise ConfigError(f"Invalid metadata format in zone '{zone_str}'. "
                               "Expected [key=value].")
-
+    # -------------------------------------------- Get metadata's key and value
         key, value = metadata_content.split("=", maxsplit=1)
         key = key.strip()
         value = value.strip()
-
+    # ----------------------------------------------------------- Set the color
         if key == "color":
             color = value
+    # ------------------------------------------------------- Set the zone type
         elif key == "zone":
             if value not in {"normal", "blocked", "restricted", "priority"}:
                 raise ConfigError(f"Invalid zone type: '{value}'. Must be one "
                                   "of: normal, blocked, restricted, priority.")
             zone_type = value
+    # ------------------------------------------------ Set the Max drones value
         elif key == "max_drones":
             try:
                 max_drones = int(value)
                 if max_drones <= 0:
                     raise ConfigError(f"Invalid max_drones: '{value}'. "
                                       "Must be a positive integer.")
+    # ------------------------------------------------------------ Catch errors
             except ValueError:
                 raise ConfigError(f"Invalid max_drones: '{value}'. "
                                   "Must be an integer.")
         else:
             raise ConfigError("Invalid metadata key in zone "
                               f"'{zone_str}': '{key}'.")
-
     return Zone(
         name=name,
         x=x,
