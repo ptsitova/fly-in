@@ -1,15 +1,7 @@
-# Each zone must have a unique name and valid integer coordinates.
-# Connections must link only previously defined zones using connection: <zone1>-<zone2>[metadata].
-# The same connection must not appear more than once (e.g., a-b and b-a are considered duplicates).
-# Any metadata block (e.g., [zone=... color=...] for zones, [max_link_capacity=...] for connections) must be syntactically valid.
-# Zone types must be one of: normal, blocked, restricted, priority. Any invalid type must raise a parsing error.
-# Capacity values (max_drones for zones, max_link_capacity for connections) must be positive integers.
-# Any other parsing error must stop the program and return a clear error message indicating the line and cause.
 import sys
-from importlib import metadata, util
+from importlib import util
 from pathlib import Path
-from typing import NamedTuple, Optional
-from typing_extensions import Self
+from typing import NamedTuple, Optional, Any
 
 
 def check_dependencies() -> bool:
@@ -31,8 +23,7 @@ if check_dependencies() is True:
     from pydantic import (BaseModel,
                           PositiveInt,
                           Field,
-                          ValidationError,
-                          model_validator)  # type:ignore
+                          ValidationError)
 else:
     print("Install dependencies with:")
     print("Makefile:\tmake install")
@@ -188,7 +179,7 @@ def parse_connection(conn_str: str) -> Connection:
 
 
 def parse_map_file(file_path: Path) -> Input:
-    raw_data: dict = dict()
+    raw_data: dict[str, Any] = dict()
 
     print("Map validation")
     print("=".center(30, "="))
@@ -245,22 +236,31 @@ def parse_map_file(file_path: Path) -> Input:
 
     try:
         nb_drones = raw_data.get("nb_drones", 0)
-        start_hub = parse_zone(raw_data.get("start_hub", ""), start_end_hub=True)
-        end_hub = parse_zone(raw_data.get("end_hub", ""), start_end_hub=True)
-        hubs = [parse_zone(hub_str) for hub_str in raw_data.get("hub", [])]
+        start_hub = parse_zone(
+            raw_data.get("start_hub", ""),
+            start_end_hub=True
+            )
+        end_hub = parse_zone(
+            raw_data.get("end_hub", ""),
+            start_end_hub=True
+            )
+        hubs = [parse_zone(hub_str)
+                for hub_str
+                in raw_data.get("hub", [])]
         connections = [parse_connection(conn_str)
-                       for conn_str in raw_data.get("connection", [])]
+                       for conn_str
+                       in raw_data.get("connection", [])]
 
         # ----------------------------------------- Check for unique zone names
         all_zones = [start_hub] + hubs + [end_hub]
         zone_names = [zone.name for zone in all_zones]
-        unique_zone_names: set = set(zone_names)
+        unique_zone_names: set[str] = set(zone_names)
 
         if len(zone_names) != len(unique_zone_names):
-            # duplicates = [name for name in zone_names if zone_names.count(name) > 1]
-            # raise ConfigError(f"Duplicate zone names found: {', '.join(duplicates)}")
-            raise ConfigError(f"Duplicate zone names found. "
-                              "All zone names must be unique.")
+            duplicates = [name for name in zone_names
+                          if zone_names.count(name) > 1]
+            raise ConfigError("Duplicate zone names found: "
+                              f"{', '.join(duplicates)}")
         # --------------------------- Check if all connection zones are defined
         for conn in connections:
             if conn.start not in unique_zone_names:
