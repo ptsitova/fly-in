@@ -2,6 +2,10 @@ import sys
 from importlib import util
 from pathlib import Path
 from typing import NamedTuple, Optional, Any
+from src.data_models.map_config import MapConfig
+from src.data_models.input import Input
+from src.data_models.zone import Zone
+from src.data_models.connection import Connection
 
 
 def check_dependencies() -> bool:
@@ -31,40 +35,11 @@ else:
 
 
 class ConfigError(Exception):
-    pass
-
-
-class Zone(BaseModel):
-    # Regular Expression: asserts the string starts (^) and ends ($) with one
-    # or more (+) characters that are not (^) whitespace (\s) or dashes (-)
-    name: str = Field(pattern=r"^[^\s-]+$")
-    x: int
-    y: int
-    color: Optional[str] = None
-    zone_type: Optional[str] = "normal"
-    max_drones: Optional[int] = 1
-
-
-class Connection(BaseModel):
-    start: str
-    end: str
-    max_link_capacity: Optional[int] = 1
-
-
-class ValidateConfig(BaseModel):
-    nb_drones: PositiveInt
-    start_hub: Zone
-    hubs: list[Zone]
-    end_hub: Zone
-    connections: list[Connection]
-
-
-class Input(NamedTuple):
-    nb_drones: int
-    start_hub: Zone
-    hubs: list[Zone]
-    end_hub: Zone
-    connections: list[Connection]
+    """Custom error class for parsing errors."""
+    def __init__(self, message: str, line: int) -> None:
+        """Initialize parent Exception class with a custom message."""
+        super().__init__(f"{message} (line {line})")
+    # pass
 
 
 def parse_zone(zone_str: str, start_end_hub: bool = False) -> Zone:
@@ -79,9 +54,9 @@ def parse_zone(zone_str: str, start_end_hub: bool = False) -> Zone:
     y = int(parts[2])
 
     # # ------------------------------------------------- Define default values
-    # color = None
-    # zone_type = "normal"
-    # max_drones = 1 if not start_end_hub else None  # Not for start/endhub
+    color = None
+    zone_type = "normal"
+    max_drones = 1 if not start_end_hub else None  # Not for start/endhub
 
     # ---------------------------------------------------------- Parse metadata
     metadata_parts = parts[3:] if len(parts) > 3 else []
@@ -195,7 +170,7 @@ def parse_map_file(file_path: Path) -> Input:
                 if not line or line.startswith("#"):
                     continue  # Skip empty lines and comments
                 if ":" not in line:
-                    raise ConfigError(f"Check the line {i}: Missing ':'")
+                    raise ConfigError("Missing ':' separator", i)
                 # ----------------------------------------- get and clean input
                 key, value = line.split(":", maxsplit=1)
                 key = key.strip()
@@ -210,11 +185,10 @@ def parse_map_file(file_path: Path) -> Input:
                 if key in raw_data:
                     raise ConfigError("Duplicate data is not allowed in the " +
                                       "configuration file. " +
-                                      "Exception: hub, connection")
+                                      "Exception: hub, connection", i)
                 if key == "nb_drones" and raw_data:
-                    raise ConfigError(f"Check the line {i}: " +
-                                      "'nb_drones' must be the first non-" +
-                                      "comment line in the config file.")
+                    raise ConfigError("'nb_drones' must be the first non-" +
+                                      "comment line in the config file.", i)
                 raw_data[key] = value
 
     except FileNotFoundError:
@@ -232,12 +206,13 @@ def parse_map_file(file_path: Path) -> Input:
 
     print(f"Raw Data: {raw_data}\n")
 
-    required_fields = ["nb_drones", "start_hub", "end_hub"]
-    for field in required_fields:
-        if field not in raw_data:
-            raise ConfigError(f"Missing required field: '{field}'")
-
     try:
+        required_fields = ["nb_drones", "start_hub", "end_hub"]
+        for field in required_fields:
+            if field not in raw_data:
+                message: str = f"Missing required field: '{field}'"
+                raise ConfigError(message, 0)
+
         nb_drones = raw_data.get("nb_drones", 0)
         start_hub = parse_zone(
             raw_data.get("start_hub", ""),
@@ -263,15 +238,15 @@ def parse_map_file(file_path: Path) -> Input:
             duplicates = [name for name in zone_names
                           if zone_names.count(name) > 1]
             raise ConfigError("Duplicate zone names found: "
-                              f"{', '.join(duplicates)}")
+                              f"{', '.join(duplicates)}", 0)
         # --------------------------- Check if all connection zones are defined
         for conn in connections:
             if conn.start not in unique_zone_names:
                 raise ConfigError(f"Connection '{conn.start}-{conn.end}': "
-                                  f"Zone '{conn.start}' is not defined.")
+                                  f"Zone '{conn.start}' is not defined.", 0)
             if conn.end not in unique_zone_names:
                 raise ConfigError(f"Connection '{conn.start}-{conn.end}': "
-                                  f"Zone '{conn.end}' is not defined.")
+                                  f"Zone '{conn.end}' is not defined.", 0)
         # ------------------------------------- Check for duplicate connections
         unique_connections = set()
 
@@ -280,37 +255,23 @@ def parse_map_file(file_path: Path) -> Input:
             if connection_pair in unique_connections:
                 raise ConfigError(f"Duplicate connection: '{conn.start}-"
                                   f"{conn.end}' (or '{conn.end}-"
-                                  f"{conn.start}') is already defined.")
+                                  f"{conn.start}') is already defined.", 0)
             unique_connections.add(connection_pair)
 
         # ---------------------------------------------- Validate with pydantic
-        validated_data = ValidateConfig(
+        validated_data = MapConfig(
             nb_drones=nb_drones,
             start_hub=start_hub,
             hubs=hubs,
             end_hub=end_hub,
             connections=connections,
         )
-
-        return Input(
-            nb_drones=validated_data.nb_drones,
-            start_hub=validated_data.start_hub,
-            hubs=validated_data.hubs,
-            end_hub=validated_data.end_hub,
-            connections=validated_data.connections,
-        )
+        # ------------------------------------------ Convert MapConfig to Input
+        return Input(**validated_data.dict())
 
     except ValidationError as e:
         print(f"ERROR: Validation failed. {e}")
         sys.exit(1)
     except Exception as e:
-        print(f"ERROR: Unexpected error. {e}")
+        print(f"ERROR: Configuration error. {e}")
         sys.exit(1)
-
-
-if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        print("Usage: python script.py <config_file_path>")
-        sys.exit(1)
-    validated_input = parse_map_file(Path(sys.argv[1]))
-    print("Validated Input:", validated_input)
