@@ -267,7 +267,13 @@ def parse_map_file(file_path: Path) -> Input:
             connections=connections,
         )
         # ------------------------------------------ Convert MapConfig to Input
-        return Input(**validated_data.dict())
+        return Input(
+            nb_drones=validated_data.nb_drones,
+            start_hub=validated_data.start_hub,
+            hubs=validated_data.hubs,
+            end_hub=validated_data.end_hub,
+            connections=validated_data.connections,
+        )
 
     except ValidationError as e:
         print(f"ERROR: Validation failed. {e}")

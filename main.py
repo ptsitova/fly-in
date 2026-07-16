@@ -143,18 +143,36 @@
 
 
 from src.parsing.map_parser import parse_map_file
+from src.data_models.input import Input
+from src.models.drone import Drone
 import sys
 from pathlib import Path
 
 
-if __name__ == "__main__":
+def main():
     if len(sys.argv) != 2:
-        print("Usage: python script.py <config_file_path>")
+        print("Usage: python main.py <config_file_path>")
         sys.exit(1)
-    file: Path = Path(sys.argv[1])
-    if not bool(file.is_file):
+
+    map_file = Path(sys.argv[1])
+    if not bool(map_file.is_file):
         raise ValueError("'map' argument is not a file")
-    if not file.suffix == ".txt":
+    if not map_file.suffix == ".txt":
         raise ValueError("map file extension should be '.txt'")
-    validated_input = parse_map_file(file)
-    print("Validated Input:", validated_input)
+    # ------------------------------------------------- Returns validated input
+    parsed_input: Input = parse_map_file(map_file)
+
+    print(f"Number of drones: {parsed_input.nb_drones}")
+    print(f"Start hub: {parsed_input.start_hub}")
+    print(f"End hub: {parsed_input.end_hub}")
+    print(f"Hubs: {parsed_input.hubs}")
+    print(f"Connections: {parsed_input.connections}")
+
+    # -------------------------------- Create drones (D1, D2, ...) at start_hub
+    drones = []
+    for i in range(parsed_input.nb_drones):
+        drone = Drone(id=f"D{i+1}", current_zone=parsed_input.start_hub)
+        drones.append(drone)
+
+if __name__ == "__main__":
+    main()
