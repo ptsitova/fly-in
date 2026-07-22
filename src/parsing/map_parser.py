@@ -1,37 +1,11 @@
 import sys
-from importlib import util
 from pathlib import Path
+from pydantic import BaseModel, PositiveInt, Field, ValidationError
 from typing import NamedTuple, Optional, Any
 from src.data_models.map_config import MapConfig
 from src.data_models.input import Input
 from src.data_models.zone import Zone
 from src.data_models.connection import Connection
-
-
-def check_dependencies() -> bool:
-    result: bool = True
-    MODULES: dict[str, str] = {
-        'pydantic': 'Data validation using Python type hints ready',
-        'flake8': 'Python linting tool',
-        'mypy': 'Static type checker for Python'
-        }
-    for module, description in MODULES.items():
-        spec = util.find_spec(module)
-        if spec is None:
-            result = False
-            print(f"[MISSING] {module}")
-    return result
-
-
-if check_dependencies() is True:
-    from pydantic import (BaseModel,
-                          PositiveInt,
-                          Field,
-                          ValidationError)
-else:
-    print("Install dependencies with:")
-    print("Makefile:\tmake install")
-    sys.exit(1)
 
 
 class ConfigError(Exception):

@@ -141,24 +141,188 @@
 # Recommendation for Visualization
 # Start with Option 1 (Terminal-Based). It’s the simplest and meets the requirement. If you want to go further, add Option 2 (Graphical) later.
 
-
-from src.parsing.map_parser import parse_map_file
+from src.parsing.map_parser import MapParser
 from src.data_models.input import Input
 from src.models.drone import Drone
 import sys
 from pathlib import Path
 
 
+class Map():
+    pass
+
+
+class Simulation():
+    config: Config
+
+    def __init__(self, config: Config) -> None:
+        self.config = config
+
+    def run(self) -> None:
+        pass
+
+    def visualize(self) -> None:
+        pass
+
+class Config():
+    nb_drones: int
+    start_hub: Zone
+    hubs: list[Zone]
+    end_hub: Zone
+    connections: list[Connection]
+
+    def __init__(self) -> None:
+        pass
+
+    def file_check(self, map_path: str) -> Path:
+        path = Path(map_path)
+        if not bool(path.is_file):
+            raise ValueError("'map' argument is not a file")
+        if not path.suffix == ".txt":
+            raise ValueError("map file extension should be '.txt'")
+        return path
+
+
+    def parse_from_file(self, map_path: str) -> None:
+        path = self.file_check(map_path)
+        raw_data: dict[str, Any] = dict()
+
+        try:
+            with file_path.open("r") as map_file:
+                for i, map_line in enumerate(map_file, start=1):
+                    line = map_line.strip()
+                    # ---------------------------------- check if the line is valid
+                    if not line or line.startswith("#"):
+                        continue  # Skip empty lines and comments
+                    if ":" not in line:
+                        raise ConfigError("Missing ':' separator", i)
+                    # ----------------------------------------- get and clean input
+                    key, value = line.split(":", maxsplit=1)
+                    key = key.strip()
+                    value = value.strip()
+                    # -------------------------- place hub and connections in lists
+                    if key in ("hub", "connection"):
+                        if key not in raw_data:
+                            raw_data[key] = []  # creates a list
+                        raw_data[key].append(value)  # appends to it
+                        continue
+                    # ---------------------------------------- check for duplicates
+                    if key in raw_data:
+                        raise ConfigError("Duplicate data is not allowed in the " +
+                                          "configuration file. " +
+                                          "Exception: hub, connection", i)
+                    if key == "nb_drones" and raw_data:
+                        raise ConfigError("'nb_drones' must be the first non-" +
+                                          "comment line in the config file.", i)
+                    raw_data[key] = value
+
+        except FileNotFoundError:
+            print("ERROR: Configuration file is not found. " +
+                  f"Check the path: [{file_path}]")
+            sys.exit(1)
+
+        except ConfigError as e:
+            print(f"ERROR: Configuration file is not valid. {e}")
+            sys.exit(1)
+
+        except PermissionError:
+            print(f"ERROR: Permissions for file {file_path} are denied.")
+            sys.exit(1)
+
+        print(f"Raw Data: {raw_data}\n")
+
+        try:
+            required_fields = ["nb_drones", "start_hub", "end_hub"]
+            for field in required_fields:
+                if field not in raw_data:
+                    message: str = f"Missing required field: '{field}'"
+                    raise ConfigError(message, 0)
+
+            nb_drones = raw_data.get("nb_drones", 0)
+            start_hub = parse_zone(
+                raw_data.get("start_hub", ""),
+                start_end_hub=True
+                )
+            end_hub = parse_zone(
+                raw_data.get("end_hub", ""),
+                start_end_hub=True
+                )
+            hubs = [parse_zone(hub_str)
+                    for hub_str
+                    in raw_data.get("hub", [])]
+            connections = [parse_connection(conn_str)
+                           for conn_str
+                           in raw_data.get("connection", [])]
+
+            # ----------------------------------------- Check for unique zone names
+            all_zones = [start_hub] + hubs + [end_hub]
+            zone_names = [zone.name for zone in all_zones]
+            unique_zone_names: set[str] = set(zone_names)
+
+            if len(zone_names) != len(unique_zone_names):
+                duplicates = [name for name in zone_names
+                              if zone_names.count(name) > 1]
+                raise ConfigError("Duplicate zone names found: "
+                                  f"{', '.join(duplicates)}", 0)
+            # --------------------------- Check if all connection zones are defined
+            for conn in connections:
+                if conn.start not in unique_zone_names:
+                    raise ConfigError(f"Connection '{conn.start}-{conn.end}': "
+                                      f"Zone '{conn.start}' is not defined.", 0)
+                if conn.end not in unique_zone_names:
+                    raise ConfigError(f"Connection '{conn.start}-{conn.end}': "
+                                      f"Zone '{conn.end}' is not defined.", 0)
+            # ------------------------------------- Check for duplicate connections
+            unique_connections = set()
+
+            for conn in connections:
+                connection_pair = frozenset({conn.start, conn.end})
+                if connection_pair in unique_connections:
+                    raise ConfigError(f"Duplicate connection: '{conn.start}-"
+                                      f"{conn.end}' (or '{conn.end}-"
+                                      f"{conn.start}') is already defined.", 0)
+                unique_connections.add(connection_pair)
+
+            # ---------------------------------------------- Validate with pydantic
+            validated_data = MapConfig(
+                nb_drones=nb_drones,
+                start_hub=start_hub,
+                hubs=hubs,
+                end_hub=end_hub,
+                connections=connections,
+            )
+            # ------------------------------------------ Convert MapConfig to Input
+            return Input(
+                nb_drones=validated_data.nb_drones,
+                start_hub=validated_data.start_hub,
+                hubs=validated_data.hubs,
+                end_hub=validated_data.end_hub,
+                connections=validated_data.connections,
+            )
+
+        except ValidationError as e:
+            print(f"ERROR: Validation failed. {e}")
+            sys.exit(1)
+        except Exception as e:
+            print(f"ERROR: Configuration error. {e}")
+            sys.exit(1)
+
+
 def main():
-    if len(sys.argv) != 2:
+    if len(sys.argv) == 2:
+        map_path: str = sys.argv[1]
+    else:
         print("Usage: python main.py <config_file_path>")
         sys.exit(1)
 
-    map_file = Path(sys.argv[1])
-    if not bool(map_file.is_file):
-        raise ValueError("'map' argument is not a file")
-    if not map_file.suffix == ".txt":
-        raise ValueError("map file extension should be '.txt'")
+    config = Config()
+    config.parse_from_file(map_path)
+
+
+    simulation = Simulation(config)
+
+
+
     # ------------------------------------------------- Returns validated input
     parsed_input: Input = parse_map_file(map_file)
 

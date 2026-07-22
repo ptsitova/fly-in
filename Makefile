@@ -4,21 +4,21 @@ VENV = .venv
 MAP = "maps/test_map"
 PIP = $(VENV)/bin/pip
 
-all: install
+all: run
 
 venv:
 	$(PYTHON) -m venv $(VENV)
 
-install:
+install: venv
 	$(PIP) install --upgrade pip
 	pip install -r requirements.txt
 # 	pip install -U pydantic
 
-run:
-	$(PYTHON) fly_in.py config.txt
+run: install
+	$(PYTHON) main.py config.txt
 
-debug:
-	$(PYTHON) -m pdb fly_in.py config.txt
+debug: install
+	$(PYTHON) -m pdb main.py config.txt
 
 lint:
 	@echo "Running flake8"
