@@ -1,8 +1,9 @@
 
 PYTHON = python3
 VENV = .venv
-MAP = "maps/test_map"
+CONFIG = "maps/test_map"
 PIP = $(VENV)/bin/pip
+PYTHON_VENV = $(VENV)/bin/python
 
 all: run
 
@@ -12,19 +13,19 @@ venv:
 install: venv
 	$(PIP) install --upgrade pip
 	pip install -r requirements.txt
-# 	pip install -U pydantic
+	pip install -U pydantic
 
 run: install
-	$(PYTHON) main.py config.txt
+	$(PYTHON_VENV) main.py $(CONFIG)
 
 debug: install
-	$(PYTHON) -m pdb main.py config.txt
+	$(PYTHON_VENV) -m pdb main.py $(CONFIG)
 
 lint:
 	@echo "Running flake8"
-	$(PYTHON) -m flake8 .
+	$(PYTHON_VENV) -m flake8 .
 	@echo "Running mypy"
-	$(PYTHON) -m mypy . \
+	$(PYTHON_VENV) -m mypy . \
 		--warn-return-any \
 		--warn-unused-ignores \
 		--ignore-missing-imports \
@@ -33,9 +34,9 @@ lint:
 
 lint-strict:
 	@echo "Running flake8"
-	$(PYTHON) -m flake8 .
+	$(PYTHON_VENV) -m flake8 .
 	@echo "Running mypy --strict"
-	$(PYTHON) -m mypy . \
+	$(PYTHON_VENV) -m mypy . \
 		--strict
 
 clean:

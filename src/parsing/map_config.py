@@ -1,6 +1,6 @@
 from pydantic import BaseModel, PositiveInt
-from .zone import Zone
-from .connection import Connection
+from src.data_models.zone import Zone
+from src.data_models.connection import Connection
 
 
 class MapConfig(BaseModel):

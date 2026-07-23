@@ -1,4 +1,5 @@
-from .map_parser import parse_map_file
+from .map_parser import Config
+from .map_config import MapConfig
 
 
-__all__ = ["parse_map_file"]
+__all__ = ["Config", "MapConfig"]
