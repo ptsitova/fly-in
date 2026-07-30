@@ -1,8 +1,48 @@
+# g_fly_in
+# │
+# │───README.md
+# │───Makefile
+# │───.gitignore
+# │───requirements.txt
+# │───main.py
+# │
+# └───maps
+# │   │
+# │   └───test_map.txt
+# │ 
+# │   
+# └───src
+#     │
+#     └───data_models
+#     │   │ 
+#     │   │───__init__.py
+#     │   │───connection.py
+#     │   │───drone.py
+#     │   └───zone.py
+#     │
+#     └───parsing
+#     │   │ 
+#     │   │───__init__.py
+#     │   │───map_parser.py
+#     │   └───map_validate.py
+#     │
+#     └───pathfinding
+#     │   │ 
+#     │   │───__init__.py
+#     │   │───a_star.py
+#     │   └───pathfinding_utils.py
+#     │
+#     └───simulation
+#         │ 
+#         │───__init__.py
+#         └───simulation.py
+
+
 import sys
 from pathlib import Path
 from pydantic import BaseModel, PositiveInt, Field, ValidationError
 from typing import NamedTuple, Optional, Any
-from .map_config import MapConfig
+from .map_validate import ValidateConfig
 from src.data_models.zone import Zone
 from src.data_models.connection import Connection
 
@@ -131,7 +171,7 @@ class Config:
                 unique_connections.add(connection_pair)
 
             # ------------------------------------------ Validate with pydantic
-            validated_data = MapConfig(
+            validated_data = ValidateConfig(
                 nb_drones=nb_drones,
                 start_hub=start_hub,
                 hubs=hubs,

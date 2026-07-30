@@ -11,3 +11,5 @@ class Zone(BaseModel):
     color: Optional[str] = None
     zone_type: Optional[str] = "normal"
     max_drones: Optional[int] = 1
+
+    print("I am validating the Zone")

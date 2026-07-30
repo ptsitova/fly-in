@@ -1,7 +1,7 @@
 
 PYTHON = python3
 VENV = .venv
-CONFIG = "maps/test_map"
+CONFIG = "maps/test_map.txt"
 PIP = $(VENV)/bin/pip
 PYTHON_VENV = $(VENV)/bin/python
 
@@ -12,13 +12,13 @@ venv:
 
 install: venv
 	$(PIP) install --upgrade pip
-	pip install -r requirements.txt
-	pip install -U pydantic
+	$(PIP) install -r requirements.txt
+	$(PIP) install -U pydantic
 
-run: install
+run:
 	$(PYTHON_VENV) main.py $(CONFIG)
 
-debug: install
+debug:
 	$(PYTHON_VENV) -m pdb main.py $(CONFIG)
 
 lint:

@@ -3,10 +3,12 @@ from src.data_models.zone import Zone
 from src.data_models.connection import Connection
 
 
-class MapConfig(BaseModel):
-    """Validated map configuration model."""
+class ValidateConfig(BaseModel):
+    """Validates map configuration model using pydantic."""
     nb_drones: PositiveInt
     start_hub: Zone
     hubs: list[Zone]
     end_hub: Zone
     connections: list[Connection]
+
+    print("I am validating config")

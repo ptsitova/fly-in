@@ -1,5 +1,5 @@
 from .map_parser import Config
-from .map_config import MapConfig
+from .map_validate import ValidateConfig
 
 
-__all__ = ["Config", "MapConfig"]
+__all__ = ["Config", "ValidateConfig"]
