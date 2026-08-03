@@ -1,6 +1,12 @@
 from src.data_models.zone import Zone
 from src.data_models.connection import Connection
-from .map_parser import ConfigError
+
+
+class ConfigError(Exception):
+    def __init__(self,
+                 message: str,
+                 line: int) -> None:
+        super().__init__(f"{message} (line {line})")
 
 
 def parse_zone(zone_str: str, start_end_hub: bool = False) -> Zone:

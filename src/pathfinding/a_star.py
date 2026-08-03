@@ -1,24 +1,66 @@
+from typing import Optional
+from src.data_models.zone import Zone
+from src.data_models.connection import Connection
+import heapq
+
+
 def heuristic(a: Zone, b: Zone) -> int:
+    """Manhattan distance heuristic for grid-based movement."""
     return abs(a.x - b.x) + abs(a.y - b.y)
 
 
-def a_star(start: Zone, goal: Zone, graph: Graph) -> list[Zone]:
-    open_set = {start}
-    came_from = {}
-    g_score = {start: 0}
-    f_score = {start: heuristic(start, goal)}
+def build_graph(
+    start_hub: Zone,
+    end_hub: Zone,
+    hubs: list[Zone],
+    connections: list[Connection]
+) -> tuple[dict[str, list[tuple[str, int]]], dict[str, Zone]]:
+    """Build an adjacency list graph from zones and connections."""
+    graph: dict[str, list[tuple[str, int]]] = {}
+    all_zones = [start_hub, end_hub, *hubs]
+    zone_map = {zone.name: zone for zone in all_zones}
+
+    # Initialize graph with empty lists for each zone
+    for zone in all_zones:
+        graph[zone.name] = []
+
+    # Add edges with weights (1 for normal, 2 for restricted)
+    for conn in connections:
+        start_zone = zone_map[conn.start]
+        end_zone = zone_map[conn.end]
+        weight = 2 if end_zone.zone_type == "restricted" else 1
+        graph[conn.start].append((conn.end, weight))
+        graph[conn.end].append((conn.start, weight))  # Bidirectional
+
+    return graph, zone_map
+
+
+def a_star(
+    graph: dict[str, list[tuple[str, int]]],
+    zone_map: dict[str, Zone],
+    start: Zone,
+    goal: Zone
+) -> Optional[list[str]]:
+    """Find the shortest path from start to goal using A* algorithm."""
+    # Priority queue: (f_score, g_score, current_zone_name, path)
+    open_set: list = []
+    heapq.heappush(open_set, (0 + heuristic(start, goal), 0, start.name, [start.name]))
+
+    # Track the best path to each node: {zone_name: (g_score, path)}
+    best_paths = {start.name: (0, [start.name])}
 
     while open_set:
-        current = node in open_set with lowest f_score
-        if current == goal:
-            return reconstruct_path(came_from, current)
+        _, g_score, current, path = heapq.heappop(open_set)
 
-        for neighbor in graph.neighbors(current):
-            tentative_g = g_score[current] + graph.weight(current, neighbor)
-            if tentative_g < g_score.get(neighbor, float('inf')):
-                came_from[neighbor] = current
-                g_score[neighbor] = tentative_g
-                f_score[neighbor] = tentative_g + heuristic(neighbor, goal)
-                open_set.add(neighbor)
+        if current == goal.name:
+            return path  # Path found
 
-    return []  # No path found
+        for neighbor, weight in graph.get(current, []):
+            tentative_g = g_score + weight
+            # If neighbor not in best_paths or new path is better
+            if neighbor not in best_paths or tentative_g < best_paths[neighbor][0]:
+                best_paths[neighbor] = (tentative_g, path + [neighbor])
+                f_score = tentative_g + heuristic(zone_map[neighbor], goal)
+                heapq.heappush(open_set, (f_score, tentative_g, neighbor, path + [neighbor]))
+
+    return None  # No path found
