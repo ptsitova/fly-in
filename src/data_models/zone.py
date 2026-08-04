@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import Optional
+# from typing import Optional
 
 
 class Zone(BaseModel):
@@ -8,8 +8,8 @@ class Zone(BaseModel):
     name: str = Field(pattern=r"^[^\s-]+$")
     x: int
     y: int
-    color: Optional[str] = None
-    zone_type: Optional[str] = "normal"
-    max_drones: Optional[int] = 1
+    color: str
+    zone_type: str
+    max_drones: int
 
     print("I am validating the Zone")
