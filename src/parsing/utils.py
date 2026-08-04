@@ -6,7 +6,10 @@ class ConfigError(Exception):
     def __init__(self,
                  message: str,
                  line: int) -> None:
-        super().__init__(f"{message} (line {line})")
+        if line != 0:
+            super().__init__(f"{message} (line {line})")
+        else:
+            super().__init__(message)
 
 
 def parse_zone(zone_str: str, start_end_hub: bool = False) -> Zone:
@@ -17,12 +20,14 @@ def parse_zone(zone_str: str, start_end_hub: bool = False) -> Zone:
         raise ConfigError(f"Invalid zone format: '{zone_str}'. " +
                           "Expected at least 3 parts (name, x, y).", 0)
 
-    # # ------------------------------------------------- Define default values
+    # --------------------------------------------------- Define default values
     name = parts[0]
     x = int(parts[1])
     y = int(parts[2])
-
-    # # ------------------------------- Exit earlier cause no metadata detected
+    color = "none"
+    zone_type = "normal"
+    max_drones = 1
+    # --------------------------------- Exit earlier cause no metadata detected
     if len(parts) == 3:
         return Zone(
             name=name,
@@ -36,19 +41,12 @@ def parse_zone(zone_str: str, start_end_hub: bool = False) -> Zone:
         raise ConfigError(f"Invalid metadata format in zone '{zone_str}'. "
                       "Expected [key=value key=value].", 0)
 
-    metadata_parts = zone_str.split("[")[1].strip("]")
-
-    print(metadata_parts)
-    color = "none"
-    zone_type = "normal"
-    max_drones = 1
-
     # ---------------------------------------------------------- Parse metadata
+    metadata_parts = zone_str.split("[")[1].strip("]")
+    # print(metadata_parts)
     metadata_list = metadata_parts.split()
 
     # --------------------------- Splits on spaces and takes 3rd part(metadata)
-    print("!!!!!!!!!!!!!!!!! - ", metadata_list)
-
     for metadata in metadata_list:
     # -------------------------------------------------------- Check the syntax
         if "=" not in metadata:
@@ -56,8 +54,8 @@ def parse_zone(zone_str: str, start_end_hub: bool = False) -> Zone:
                               "Expected [key=value].", 0)
     # -------------------------------------------- Get metadata's key and value
         key, value = metadata.split("=", maxsplit=1)
-        # key = key.strip()
-        # value = value.strip()
+        key = key.strip()
+        value = value.strip()
     # ----------------------------------------------------------- Set the color
         if key == "color":
             color = value
