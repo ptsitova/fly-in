@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Optional, List, Dict, Tuple
 from src.data_models.zone import Zone
 from src.data_models.connection import Connection
 import heapq
@@ -19,32 +19,32 @@ def heuristic(a: Zone,
 
 def build_graph(start_hub: Zone,
                 end_hub: Zone,
-                hubs: list[Zone],
-                connections: list[Connection]
-                ) -> tuple[dict[str, list[tuple[str, int]]], dict[str, Zone]]:
-    """Build an adjacency list graph and a zone mapping dictionary.
+                hubs: List[Zone],
+                connections: List[Connection]
+                ) -> Tuple[Dict[str, List[Tuple[str, int]]], Dict[str, Zone]]:
+    """Build an adjacency List graph and a zone mapping Dictionary.
 
     Args:
         start_hub: The starting Zone object (the hub where drones begin)
         end_hub: The target Zone object (the hub where drones must arrive)
-        hubs: A list of intermediate Zone objects representing the map's zones
-        connections: A list of Connection objects - the links between zones
+        hubs: A List of intermediate Zone objects representing the map's zones
+        connections: A List of Connection objects - the links between zones
 
     Returns:
-        A tuple containing:
-        - graph: An adjacency list. Keys - zone names, values - lists of tuples
-                 Each tuple contains: neighbor_zone_name, weight(1 for normal
+        A Tuple containing:
+        - graph: An adjacency List. Keys - zone names, values - Lists of Tuples
+                 Each Tuple contains: neighbor_zone_name, weight(1 for normal
                  zone and 2 for restricted zones)
-        - zone_map: A dict mapping zone names to corresponding Zone objects
+        - zone_map: A Dict mapping zone names to corresponding Zone objects
     """
     # --------------------------------------------------- Create an empty graph
-    # --------------- (each tuple stores a neighbor zone and connection weight)
-    graph: dict[str, list[tuple[str, int]]] = {}
-    all_zones: list = [start_hub, end_hub, *hubs]
-    # --- Creates a dict with the name of the zone that returns the Zone object
-    zone_map: dict = {zone.name: zone for zone in all_zones}
+    # --------------- (each Tuple stores a neighbor zone and connection weight)
+    graph: Dict[str, List[Tuple[str, int]]] = {}
+    all_zones: List = [start_hub, end_hub, *hubs]
+    # --- Creates a Dict with the name of the zone that returns the Zone object
+    zone_map: Dict = {zone.name: zone for zone in all_zones}
 
-    # ------------------------------------ Initialize empty lists for each zone
+    # ------------------------------------ Initialize empty Lists for each zone
     for zone in all_zones:
         graph[zone.name] = []
 
@@ -62,26 +62,26 @@ def build_graph(start_hub: Zone,
     return graph, zone_map
 
 
-def a_star(graph: dict[str, list[tuple[str, int]]],
-           zone_map: dict[str, Zone],
+def a_star(graph: Dict[str, List[Tuple[str, int]]],
+           zone_map: Dict[str, Zone],
            start: Zone,
-           goal: Zone) -> Optional[list[str]]:
+           goal: Zone) -> Optional[List[str]]:
     """Find the shortest path from start to goal in a weighted graph using the
     A* algorithm.
 
     Args:
         graph: Dictionary representing the graph.
                Keys - zone names
-               Values - lists of tuples (neighbor_zone_name, weight)
+               Values - Lists of Tuples (neighbor_zone_name, weight)
         zone_map: Dictionary with zone names and corresponding Zone objects.
         start: The starting Zone object for the path.
         goal: The target Zone object for the path.
 
     Returns:
-        A list of zone names representing the cheapest path from start to goal.
+        A List of zone names representing the cheapest path from start to goal.
     """
-    # --------------------- Creates an empty list to store nodes to be explored
-    priority_queue: list = []
+    # --------------------- Creates an empty List to store nodes to be explored
+    priority_queue: List = []
 
     # Pushes the initial(start) node to queue:
     # ------------------ estimated_total_cost = 0(cause start node) + heuristic
@@ -92,8 +92,8 @@ def a_star(graph: dict[str, list[tuple[str, int]]],
                    (0 + heuristic(start, goal),0 , start.name, [start.name]))
 
     # -------------- Dictionary to keep track of the cheapest path to each Zone
-    # ----------------------- {zone_name: tuple(current_cost_from_start, path)}
-    best_paths: dict = {start.name: (0, [start.name])}
+    # ----------------------- {zone_name: Tuple(current_cost_from_start, path)}
+    best_paths: Dict = {start.name: (0, [start.name])}
 
     while priority_queue:
         # Removes and returns a node with the lowest estimated_total_cost
@@ -110,7 +110,7 @@ def a_star(graph: dict[str, list[tuple[str, int]]],
         if current_zone == goal.name:
             return path  # Path found (goal check)
 
-        # - Get the list of neighbors for current from the graph(with weights)
+        # - Get the List of neighbors for current from the graph(with weights)
         # - Sorted is implemented for testing, so A* will return the same resut
         for neighbor, weight in sorted(graph.get(current_zone, [])):
             # -------- Calculates cost_from_start to neighbour via current Zone
@@ -119,9 +119,9 @@ def a_star(graph: dict[str, list[tuple[str, int]]],
             if neighbor not in best_paths or (
                 cost_from_start < best_paths[neighbor][0]
                 ):
-                # ----------- Update best_path if found a better path(tuple it)
+                # ----------- Update best_path if found a better path(Tuple it)
                 best_paths[neighbor] = (cost_from_start, path + [neighbor])
-                # -------------------- Calculate estimated_total_cost(tuple it)
+                # -------------------- Calculate estimated_total_cost(Tuple it)
                 estimated_total_cost = (cost_from_start + heuristic(
                     zone_map[neighbor],
                     goal)

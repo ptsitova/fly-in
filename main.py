@@ -25,6 +25,8 @@ def main():
     simulation = Simulation(map_data)
     simulation.create_drones()
     simulation.set_the_graph()
+    simulation.run()
+
 
     # ------------------------------------------------- Returns validated input
 

@@ -41,7 +41,7 @@
 
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, List, Dict, Set
 from src.data_models.map_data import MapData
 from src.data_models.zone import Zone
 from src.data_models.connection import Connection
@@ -79,8 +79,8 @@ class MapParser:
         return path
 
     def _get_raw_data(self,
-                      path: Path) -> dict[str, Any]:
-        raw_data: dict[str, Any] = dict()
+                      path: Path) -> Dict[str, Any]:
+        raw_data: Dict[str, Any] = dict()
 
         try:
             with path.open("r") as map_file:
@@ -95,10 +95,10 @@ class MapParser:
                     key, value = line.split(":", maxsplit=1)
                     key = key.strip()
                     value = value.strip()
-                    # ---------------------- place hub and connections in lists
+                    # ---------------------- place hub and connections in Lists
                     if key in ("hub", "connection"):
                         if key not in raw_data:
-                            raw_data[key] = []  # creates a list
+                            raw_data[key] = []  # creates a List
                         raw_data[key].append(value)  # appends to it
                         continue
                     # ------------------------------------ check for duplicates
@@ -126,7 +126,7 @@ class MapParser:
         return raw_data
 
     def _validate_data(self,
-                       raw_data: dict[str, Any]) -> ValidateConfig:
+                       raw_data: Dict[str, Any]) -> ValidateConfig:
         try:
             required_fields = ["nb_drones", "start_hub", "end_hub"]
             for field in required_fields:
@@ -157,12 +157,12 @@ class MapParser:
 
     def _validate_zones(self,
                         start_hub: Zone,
-                        hubs: list[Zone],
+                        hubs: List[Zone],
                         end_hub: Zone) -> None:
         # ----------------------------------------- Check for unique zone names
         all_zones = [start_hub] + hubs + [end_hub]
         zone_names = [zone.name for zone in all_zones]
-        unique_zone_names: set[str] = set(zone_names)
+        unique_zone_names: Set[str] = set(zone_names)
 
         if len(zone_names) != len(unique_zone_names):
             duplicates = [name for name in zone_names
@@ -171,13 +171,13 @@ class MapParser:
                               f"{', '.join(duplicates)}", 0)
 
     def _validate_connections(self,
-                              connections: list[Connection],
+                              connections: List[Connection],
                               start_hub: Zone,
-                              hubs: list[Zone],
+                              hubs: List[Zone],
                               end_hub: Zone) -> None:
         all_zones = [start_hub] + hubs + [end_hub]
         zone_names = [zone.name for zone in all_zones]
-        unique_zone_names: set[str] = set(zone_names)
+        unique_zone_names: Set[str] = set(zone_names)
         unique_connections = set()
 
         for conn in connections:
