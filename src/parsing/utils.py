@@ -12,7 +12,7 @@ class ConfigError(Exception):
             super().__init__(message)
 
 
-def parse_zone(zone_str: str, start_end_hub: bool = False) -> Zone:
+def parse_zone(zone_str: str, nb_drones: int, start_end_hub: bool = False) -> Zone:
 
     parts = zone_str.split()
 
@@ -27,6 +27,8 @@ def parse_zone(zone_str: str, start_end_hub: bool = False) -> Zone:
     color = "none"
     zone_type = "normal"
     max_drones = 1
+    if start_end_hub == True:
+        max_drones = nb_drones
     # --------------------------------- Exit earlier cause no metadata detected
     if len(parts) == 3:
         return Zone(
@@ -69,6 +71,8 @@ def parse_zone(zone_str: str, start_end_hub: bool = False) -> Zone:
     # ------------------------------------------------ Set the Max drones value
         elif key == "max_drones":
             try:
+                if start_end_hub == True:
+                    continue
                 int_value = int(value) 
                 if int_value <= 0:
                     raise ConfigError(f"Invalid max_drones: '{value}'. "

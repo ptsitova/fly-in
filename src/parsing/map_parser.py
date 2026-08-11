@@ -134,9 +134,9 @@ class MapParser:
                     raise ConfigError(f"Missing required field: '{field}'", 0)
 
             nb_drones = int(raw_data["nb_drones"])
-            start_hub = parse_zone(raw_data["start_hub"], start_end_hub=True)
-            end_hub = parse_zone(raw_data["end_hub"], start_end_hub=True)
-            hubs = [parse_zone(hub_str) for hub_str in raw_data.get("hub", [])]
+            start_hub = parse_zone(raw_data["start_hub"], nb_drones, start_end_hub=True)
+            end_hub = parse_zone(raw_data["end_hub"], nb_drones, start_end_hub=True)
+            hubs = [parse_zone(hub_str,  nb_drones) for hub_str in raw_data.get("hub", [])]
             connections = [parse_connection(conn_str)
                            for conn_str in raw_data.get("connection", [])]
 

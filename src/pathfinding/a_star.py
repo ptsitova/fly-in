@@ -89,7 +89,7 @@ def a_star(graph: Dict[str, List[Tuple[str, int]]],
     # ------------------ current_zone_name = start.name
     # ------------------ path = for now the path is just a starting Zone
     heapq.heappush(priority_queue,
-                   (0 + heuristic(start, goal),0 , start.name, [start.name]))
+                   (0 + heuristic(start, goal), 0 , start.name, [start.name]))
 
     # -------------- Dictionary to keep track of the cheapest path to each Zone
     # ----------------------- {zone_name: Tuple(current_cost_from_start, path)}
