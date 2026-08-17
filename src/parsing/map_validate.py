@@ -11,5 +11,3 @@ class ValidateConfig(BaseModel):
     hubs: List[Zone]
     end_hub: Zone
     connections: List[Connection]
-
-    print("I am validating config")

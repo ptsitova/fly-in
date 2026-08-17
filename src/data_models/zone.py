@@ -10,5 +10,3 @@ class Zone(BaseModel):
     color: str
     zone_type: str
     max_drones: int
-
-    print("I am validating the Zone")
