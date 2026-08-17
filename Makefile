@@ -14,6 +14,7 @@ install: venv
 	$(PIP) install --upgrade pip
 	$(PIP) install -r requirements.txt
 	$(PIP) install -U pydantic
+	$(PIP) install colorama
 
 run:
 	$(PYTHON_VENV) main.py $(CONFIG)

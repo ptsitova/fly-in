@@ -4,6 +4,10 @@ from src.data_models.drone import Drone
 from src.data_models.zone import Zone
 from typing import Optional, List, Dict
 
+from colorama import Fore, Style, init
+import colorama
+
+colorama.init()
 
 class Simulation:
     def __init__(self,
@@ -209,8 +213,22 @@ class Simulation:
 
         return True
 
+    def get_color_code(self, color_name: str) -> str:
+        """Map a color name to a colorama Fore color code."""
+        color_mapping = {
+            "red": Fore.RED,
+            "green": Fore.GREEN,
+            "yellow": Fore.LIGHTYELLOW_EX,
+            "blue": Fore.BLUE,
+            "cyan": Fore.CYAN,
+            "white": Fore.WHITE,
+            "orange": Fore.YELLOW
+        }
+        return color_mapping.get(color_name.lower(), Fore.WHITE)  # Default to white if color not found
+
     def simulate_turn(self) -> List[str]:
         """Simulate one turn and return a list of drone movements"""
+
         movements = []
 
         # print(f"\n--- Turn {self.turn} ---")
@@ -221,13 +239,22 @@ class Simulation:
 
             # ------------------------ Store drone's old position before moving
             old_position = drone.position.name
-
             # ------------------------------------------- Try to move the drone
             moved = self.move_drone(drone)
 
             if moved and drone.position.name != old_position:
-                # ---- Add to drone movements only if the drone managed to move
-                movements.append(f"D{drone.id}-{drone.position.name}")
+                zone = self.zone_map[drone.position.name]
+                color = getattr(zone, 'color', None)  # Get the color attribute from the zone
+
+                if color:
+                    # Use the zone's color
+                    color_code = self.get_color_code(color)
+                    movements.append(f"{Fore.WHITE}D{drone.id}-{color_code}{zone.name}{Style.RESET_ALL}")
+                else:
+                    # No color specified, use default
+                    movements.append(f"D{drone.id}-{zone.name}")
+                # # ---- Add to drone movements only if the drone managed to move
+                # movements.append(f"D{drone.id}-{drone.position.name}")
 
         return movements
 
