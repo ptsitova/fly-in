@@ -148,24 +148,46 @@ class Simulation:
         If the next zone is full, find another available
         cheapest route.
         """
+        if drone.in_transit and drone.path != None:
+            # ------------------ Complete the transition to the restricted zone
+            next_zone_name = drone.path[0]
+            next_zone = self.zone_map[next_zone_name]
+            # --------------------------- Move the drone to the restricted zone
+            drone.path.pop(0)
+            old_position = drone.position
+            self.zone_drone_count[old_position.name] -= 1
+            drone.previous_position = old_position
+            drone.position = next_zone
+            self.zone_drone_count[next_zone_name] += 1
+            # ----------------------------------------- Reset transition status
+            drone.in_transit = False
+            drone.connection = None
+            return True
+
         if not drone.path:
             # ---------------------------------------------------- No path left
 
             # print(f"DEBUG: Drone {drone.id} has no path left!")
-
             return False
 
         # ----------------------------------- Remove current position from path
         if drone.path[0] == drone.position.name:
             drone.path.pop(0)
 
-        if not drone.path:
-            return False
+            if not drone.path:
+                return False
 
         next_zone_name = drone.path[0]
         next_zone = self.zone_map[next_zone_name]
 
         # print(f"DEBUG: Drone {drone.id} trying to move to {next_zone_name} (current drones: {self.zone_drone_count[next_zone_name]}, max: {next_zone.max_drones})")
+
+        # Check if the next zone is restricted
+        if next_zone.zone_type == "restricted":
+            # Drone starts transit to the restricted zone
+            drone.in_transit = True
+            drone.connection = f"{drone.position.name}-{next_zone_name}"
+            return True
 
         # ------------------------------ Check if the next zone can fit a drone
         if (next_zone.max_drones is not None
@@ -213,7 +235,7 @@ class Simulation:
 
         return True
 
-    def get_color_code(self, color_name: str) -> str:
+    def get_color_code(self, color_name: str) -> int:
         """Map a color name to a colorama Fore color code."""
         color_mapping = {
             "red": Fore.RED,
@@ -222,7 +244,8 @@ class Simulation:
             "blue": Fore.BLUE,
             "cyan": Fore.CYAN,
             "white": Fore.WHITE,
-            "orange": Fore.YELLOW
+            "orange": Fore.YELLOW,
+            "purple": Fore.MAGENTA,
         }
         return color_mapping.get(color_name.lower(), Fore.WHITE)  # Default to white if color not found
 
@@ -242,19 +265,22 @@ class Simulation:
             # ------------------------------------------- Try to move the drone
             moved = self.move_drone(drone)
 
-            if moved and drone.position.name != old_position:
-                zone = self.zone_map[drone.position.name]
-                color = getattr(zone, 'color', None)  # Get the color attribute from the zone
+            if moved:
+                if drone.in_transit:
+                    movements.append(f"D{drone.id}-{drone.connection}")
+                elif drone.position.name != old_position:
+                    zone = self.zone_map[drone.position.name]
+                    color = getattr(zone, 'color', None)  # Get the color attribute from the zone
 
-                if color:
-                    # Use the zone's color
-                    color_code = self.get_color_code(color)
-                    movements.append(f"{Fore.WHITE}D{drone.id}-{color_code}{zone.name}{Style.RESET_ALL}")
-                else:
-                    # No color specified, use default
-                    movements.append(f"D{drone.id}-{zone.name}")
-                # # ---- Add to drone movements only if the drone managed to move
-                # movements.append(f"D{drone.id}-{drone.position.name}")
+                    if color:
+                        # Use the zone's color
+                        color_code = self.get_color_code(color)
+                        movements.append(f"{Fore.WHITE}D{drone.id}-{color_code}{zone.name}{Style.RESET_ALL}")
+                    else:
+                        # No color specified, use default
+                        movements.append(f"D{drone.id}-{zone.name}")
+                        # # ---- Add to drone movements only if the drone managed to move
+                        # movements.append(f"D{drone.id}-{drone.position.name}")
 
         return movements
 
