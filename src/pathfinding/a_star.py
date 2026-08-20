@@ -37,27 +37,36 @@ def build_graph(start_hub: Zone,
                  zone and 2 for restricted zones)
         - zone_map: A Dict mapping zone names to corresponding Zone objects
     """
-    # --------------------------------------------------- Create an empty graph
-    # --------------- (each Tuple stores a neighbor zone and connection weight)
-    graph: Dict[str, List[Tuple[str, int]]] = {}
-    all_zones: List = [start_hub, end_hub, *hubs]
+    # ------------------------------------------ Create list with all the zones
+    all_zones: List[Zone] = [start_hub, end_hub, *hubs]
+
     # --- Creates a Dict with the name of the zone that returns the Zone object
-    zone_map: Dict = {zone.name: zone for zone in all_zones}
+    zone_map: Dict = {zone.name: zone 
+                      for zone in all_zones}
+    # -------------------------------------------------- Creates weighted graph
+    graph: Dict[str, List[Tuple[str, int]]] = {
+        zone.name: []
+        for zone in all_zones
+        if zone.zone_type != "blocked"
+        }
 
-    # ------------------------------------ Initialize empty Lists for each zone
-    for zone in all_zones:
-        graph[zone.name] = []
+    for connection in connections:
+        # ------------------- Assign start and end of connection using zone_map
+        start_zone = zone_map[connection.start]
+        end_zone = zone_map[connection.end]
 
-    # ------------------- Add weights for zones(1 for normal, 2 for restricted)
-    for conn in connections:
-        # ---------------------------------- Assign Zone objects using zone_map
-        start_zone = zone_map[conn.start]
-        end_zone = zone_map[conn.end]
-        # ------------------------------------------------------ Assign weights
-        weight = 2 if end_zone.zone_type == "restricted" else 1
+        # ---------------------------- Do not allow paths through blocked Zones
+        if (start_zone.zone_type == "blocked"
+            or end_zone.zone_type == "blocked"):
+            continue
+
+        # --------------------------------------------------- Assign Zone costs
+        forward_cost = (2 if end_zone.zone_type == "restricted" else 1)
+        reverse_cost = (2 if start_zone.zone_type == "restricted" else 1)
+
         # --------------------------------------- Adds connections to the graph
-        graph[conn.start].append((conn.end, weight))
-        graph[conn.end].append((conn.start, weight))  # Connected in both ways
+        graph[start_zone.name].append((end_zone.name, forward_cost))
+        graph[end_zone.name].append((start_zone.name, reverse_cost))
 
     return graph, zone_map
 
@@ -131,5 +140,4 @@ def a_star(graph: Dict[str, List[Tuple[str, int]]],
                                                 cost_from_start,
                                                 neighbor,
                                                 path + [neighbor]))
-
     return None  # No path found

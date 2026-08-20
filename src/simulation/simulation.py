@@ -1,9 +1,11 @@
-from src.pathfinding.a_star import a_star, build_graph
+from typing import Optional, List, Dict, Tuple, Set
+from src.data_models import connection
 from src.data_models.map_data import MapData
-from src.data_models.drone import Drone
 from src.data_models.zone import Zone
-from typing import Optional, List, Dict
-
+from src.data_models.connection import Connection
+from src.data_models.drone import Drone, DroneState
+from src.simulation.simulation_utils import CapacityManager, ConnectionState
+from src.pathfinding.a_star import a_star, build_graph
 from colorama import Fore, Style, init
 import colorama
 
@@ -14,9 +16,12 @@ class Simulation:
                  config: MapData) -> None:
         self.config = config
         self.drones: List[Drone] = []
-        self.graph: Dict[str, List[tuple[str, int]]] = {}
+        self.graph: Dict[str, List[Tuple[str, int]]] = {}
         self.zone_map: Dict[str, Zone] = {}
-        self.zone_drone_count: Dict[str, int] = {}
+        self.connection_map: Dict[str, Connection] = {}
+        self.connection_states: Dict[str, ConnectionState] = {}
+        self.capacity_manager: Optional[CapacityManager] = None
+        # self.zone_drone_count: Dict[str, int] = {}
         self.turn: int = 1
 
     def create_drones(self) -> None:
@@ -25,27 +30,41 @@ class Simulation:
         # print("\ncreating drones...")
 
         for i in range(1, self.config.nb_drones + 1):
-            self.drones.append(Drone(id=i, position=self.config.start_hub))
+            drone = Drone(id=i, position=self.config.start_hub)
+            drone.state = DroneState.INACTIVE  # Initialize state
+            self.drones.append(drone)
         # print(f"Created {len(self.drones)} drones")
 
         # ---------- Initialize zone_drone_count: all zones start with 0 drones
         all_zones: List = [self.config.start_hub,
                            self.config.end_hub,
                            *self.config.hubs]
-        # ------------------------------- Set drone count to 0 in all the Zones
-        self.zone_drone_count = {zone.name: 0 for zone in all_zones}
-        # --------------------- Change the count of the Start Zone to nb_drones
-        self.zone_drone_count[self.config.start_hub.name] = len(self.drones)
+        for zone in all_zones:
+            zone.current_drones = 0
+        self.config.start_hub.current_drones = len(self.drones)
 
     def set_the_graph(self) -> None:
         """Build the graph and zone_map for pathfinding"""
-
-        # print("\nsetting up the graph...")
 
         self.graph, self.zone_map = build_graph(self.config.start_hub,
                                                 self.config.end_hub,
                                                 self.config.hubs,
                                                 self.config.connections)
+        # --------------------- Initialize connection_map and connection_states
+        self.connection_map = {}
+        self.connection_states = {}
+        for conn in self.config.connections:
+            connection_name = f"{conn.start}-{conn.end}"
+            self.connection_map[connection_name] = conn
+            self.connection_states[connection_name] = ConnectionState(conn)
+
+            # ------------------------------------------ Add reverse connection
+            reverse_connection_name = f"{conn.end}-{conn.start}"
+            self.connection_map[reverse_connection_name] = conn
+            self.connection_states[reverse_connection_name] = ConnectionState(conn)
+
+        # ------------------------------------------ Initialize CapacityManager
+        self.capacity_manager = CapacityManager(self.zone_map, self.connection_states)
 
     def calculate_shortest_path(self) -> None:
         """Assign the shortest path to each drone using A* algorithm"""
@@ -98,7 +117,7 @@ class Simulation:
 
             # --------------------------------------------- Check zone capacity
             if (next_zone.max_drones is not None
-                and self.zone_drone_count[neighbor] >= next_zone.max_drones):
+                and next_zone.current_drones >= next_zone.max_drones):
                 continue
 
             # ------------- Use A* to find cheapest path from this Zone to goal
@@ -114,8 +133,7 @@ class Simulation:
 
             # ----------------------------- Calculate how full the next zone is
             if next_zone.max_drones:
-                load_ratio = (self.zone_drone_count[neighbor]
-                              / next_zone.max_drones)
+                load_ratio = next_zone.current_drones / next_zone.max_drones
             else:
                 load_ratio = 0
 
@@ -137,106 +155,180 @@ class Simulation:
         candidates.sort(key=lambda candidate: (candidate[0],
                                                candidate[1],
                                                candidate[2]))
-
         return candidates[0][3]
 
-    def move_drone(self,
-                   drone: Drone) -> bool:
-        """
-        Move a drone one step along its path.
+    def can_move_to_zone(self,
+                         drone: Drone,
+                         zone_name: str) -> bool:
+        """Check if a drone can move to a zone (respecting zone capacity)"""
+        if not self.capacity_manager:
+            return False
+        return self.capacity_manager.can_enter_zone(zone_name)
 
-        If the next zone is full, find another available
-        cheapest route.
-        """
-        if drone.in_transit and drone.path != None:
-            # ------------------ Complete the transition to the restricted zone
-            next_zone_name = drone.path[0]
-            next_zone = self.zone_map[next_zone_name]
-            # --------------------------- Move the drone to the restricted zone
-            drone.path.pop(0)
-            old_position = drone.position
-            self.zone_drone_count[old_position.name] -= 1
-            drone.previous_position = old_position
-            drone.position = next_zone
-            self.zone_drone_count[next_zone_name] += 1
-            # ----------------------------------------- Reset transition status
-            drone.in_transit = False
-            drone.connection = None
-            return True
+    def can_use_connection(self,
+                           drone: Drone,
+                           connection_name: str) -> bool:
+        """Check if a drone can use a connection (respecting connection capacity)"""
+        if not self.capacity_manager:
+            return False
+        return self.capacity_manager.can_use_connection(connection_name)
 
-        if not drone.path:
-            # ---------------------------------------------------- No path left
-
-            # print(f"DEBUG: Drone {drone.id} has no path left!")
+    def start_transit(self,
+                      drone: Drone,
+                      connection_name: str) -> bool:
+        """Start a drone's transit over a connection to a restricted zone"""
+        if connection_name not in self.connection_states:
             return False
 
-        # ----------------------------------- Remove current position from path
+        connection_state = self.connection_states[connection_name]
+
+        if (connection_state.connection.current_drones
+            >= connection_state.connection.max_link_capacity):
+            return False
+
+        # ---------------------------------------------- Reserve the connection
+        connection_state.connection.current_drones += 1
+        drone.current_connection = connection_state.connection
+        drone.state = DroneState.IN_TRANSIT
+
+        return True
+
+    def complete_transit(self,
+                         drone: Drone) -> bool:
+        """Complete a drone's transit to a restricted zone"""
+        if drone.current_connection is None:
+            return False
+
+        if not drone.path:
+            return False
+
+        destination_name = drone.path[0]
+
+        # --------------------- Check destination BEFORE leaving the connection
+        if not self.can_move_to_zone(drone, destination_name):
+            return False
+
+        destination = self.zone_map[destination_name]
+        old_position = drone.position
+
+        # -------------------------------------------------- Leave the old zone
+        old_position.current_drones -= 1
+
+        if old_position.current_drones < 0:
+            old_position.current_drones = 0
+
+        # --------------------------------------------------- Enter destination
+        destination.current_drones += 1
+
+        # ------------------------------------------------- Free the connection
+        connection_name = self.get_connection_name(
+            drone.current_connection.start,
+            drone.current_connection.end
+        )
+
+        self.connection_states[connection_name].connection.current_drones -= 1
+
+        # -------------------------------------------------------- Safety check
+        if (self.connection_states[
+            connection_name
+            ].connection.current_drones < 0):
+
+            self.connection_states[
+                connection_name
+            ].connection.current_drones = 0
+
+        # ---------------------------------------------------- Update the drone
+        drone.previous_position = old_position
+        drone.position = destination
+
+        drone.path.pop(0)
+
+        drone.current_connection = None
+        drone.state = DroneState.AT_ZONE
+
+        return True
+
+    def get_connection_name(self,
+                            first_zone: str,
+                            second_zone: str) -> str:
+        """Return the correct connection key"""
+
+        direct_name = f"{first_zone}-{second_zone}"
+        reverse_name = f"{second_zone}-{first_zone}"
+
+        if direct_name in self.connection_map:
+            return direct_name
+
+        if reverse_name in self.connection_map:
+            return reverse_name
+
+        raise ValueError("No connection exists between "
+                         f"{first_zone} and {second_zone}.")
+
+    def move_drone(self, drone: Drone) -> bool:
+        """Move a drone one step along its path."""
+        # ----------------------------- Option#1: Drone is currently in transit
+        if drone.state == DroneState.IN_TRANSIT:
+            # Complete transit to the restricted zone
+            return self.complete_transit(drone)
+
+        # ----------------------------------------- Option#2: No path available
+        if not drone.path:
+            return False
+
+        # --------- Remove current position from path if it's the first element
         if drone.path[0] == drone.position.name:
             drone.path.pop(0)
 
-            if not drone.path:
-                return False
+        if not drone.path:
+            return False
 
         next_zone_name = drone.path[0]
         next_zone = self.zone_map[next_zone_name]
 
-        # print(f"DEBUG: Drone {drone.id} trying to move to {next_zone_name} (current drones: {self.zone_drone_count[next_zone_name]}, max: {next_zone.max_drones})")
+        # ---------------------------------------------- Option#3: Blocked Zone
+        if next_zone.zone_type == "blocked":
+            return False
 
-        # Check if the next zone is restricted
+        connection_name = self.get_connection_name(drone.position.name,
+                                                   next_zone_name)
+
+        # --------------------------------- Option#4: Check connection capacity
+        if not self.can_use_connection(drone, connection_name):
+            return False
+
+        # ------------------------------------------- Option#5: Restricted Zone
         if next_zone.zone_type == "restricted":
-            # Drone starts transit to the restricted zone
-            drone.in_transit = True
-            drone.connection = f"{drone.position.name}-{next_zone_name}"
-            return True
-
-        # ------------------------------ Check if the next zone can fit a drone
-        if (next_zone.max_drones is not None
-            and self.zone_drone_count[next_zone_name] >= next_zone.max_drones):
-
-            # print(f"DEBUG: Zone {next_zone_name} is FULL!")
-
-            # ------------------------------------ Look for another cheap route
-            alternative_path = self.get_best_available_path(drone)
-
-            if alternative_path is None:
+            if not self.can_move_to_zone(drone, next_zone_name):
                 return False
+            return self.start_transit(drone, connection_name)
 
-            # -------------- Replace the current path with the alternative path
-            drone.path = alternative_path
+        # ----------------------------------- Option#6: Normal or priority Zone
+        if not self.can_move_to_zone(drone, next_zone_name):
+            return False
 
-            # --------------------------------------------- Remove current zone
-            drone.path.pop(0)
-
-            if not drone.path:
-                return False
-
-            next_zone_name = drone.path[0]
-            next_zone = self.zone_map[next_zone_name]
-
-            # print(f"DEBUG: Drone {drone.id} trying to move to {next_zone_name} (current drones: {self.zone_drone_count[next_zone_name]}, max: {next_zone.max_drones})")
-
-            # ------------------------------- Double-check capacity of the zone
-            if (next_zone.max_drones is not None and
-                self.zone_drone_count[next_zone_name] >= next_zone.max_drones):
-
-                # print(f"DEBUG: Zone {next_zone_name} is FULL!")
-
-                return False  # ---------------------------------- Zone is full
-
-        # -------------------------------- If Zone is not full - move the drone
-        drone.path.pop(0)
         old_position = drone.position
-        self.zone_drone_count[old_position.name] -= 1
+
+        # ------------------------------------------- Drone leaves current zone
+        old_position.current_drones -= 1
+
+        if old_position.current_drones < 0:
+            old_position.current_drones = 0
+
+        # ---------------------------------------------- Drone enters next zone
+        next_zone.current_drones += 1
+
         drone.previous_position = old_position
         drone.position = next_zone
-        self.zone_drone_count[next_zone_name] += 1
+        drone.state = DroneState.AT_ZONE
 
-        # print(f"DRONE{drone.id} moves to {next_zone_name}")
+        # ---------------------------------------- Remove destination from path
+        drone.path.pop(0)
 
         return True
 
     def get_color_code(self, color_name: str) -> int:
-        """Map a color name to a colorama Fore color code."""
+        """Map a color name to a colorama Fore color code"""
         color_mapping = {
             "red": Fore.RED,
             "green": Fore.GREEN,
@@ -247,57 +339,97 @@ class Simulation:
             "orange": Fore.YELLOW,
             "purple": Fore.MAGENTA,
         }
-        return color_mapping.get(color_name.lower(), Fore.WHITE)  # Default to white if color not found
+        # --------------------------------- Default to white if color not found
+        return color_mapping.get(color_name.lower(), Fore.WHITE)
 
     def simulate_turn(self) -> List[str]:
         """Simulate one turn and return a list of drone movements"""
+        movements: List[str] = []
 
-        movements = []
+        # ------ Keep track of drones that performed an action during this turn
+        drones_that_moved: Set[int] = set()
 
-        # print(f"\n--- Turn {self.turn} ---")
-
+        # ---------------------- PHASE 1: Complete all restricted-zone transits
         for drone in self.drones:
-            if drone.position.name == self.config.end_hub.name:
-                continue  # ---------- Skip drones that are already at the goal
 
-            # ------------------------ Store drone's old position before moving
-            old_position = drone.position.name
-            # ------------------------------------------- Try to move the drone
+            if drone.state != DroneState.IN_TRANSIT:
+                continue
+
+            old_position_name = drone.position.name
+            moved = self.complete_transit(drone)
+
+            if not moved:
+                continue
+
+            # --------------------- Remember this drone, cause it already moved
+            drones_that_moved.add(drone.id)
+
+            if drone.position.name != old_position_name:
+                movements.append(f"D{drone.id}-{drone.position.name}")
+
+        # -------------------- PHASE 2: Move drones that are currently in zones
+        for drone in self.drones:
+
+            # ------------------------------------- Skip drones already at goal
+            if drone.position.name == self.config.end_hub.name:
+                continue
+
+            # -------------------------- Check if drone already moved this turn
+            if drone.id in drones_that_moved:
+                continue
+
+            # --------------------- Skip drones still in transit (from Phase 1)
+            if drone.state == DroneState.IN_TRANSIT:
+                continue
+
+            old_position_name = drone.position.name
             moved = self.move_drone(drone)
 
-            if moved:
-                if drone.in_transit:
-                    movements.append(f"D{drone.id}-{drone.connection}")
-                elif drone.position.name != old_position:
-                    zone = self.zone_map[drone.position.name]
-                    color = getattr(zone, 'color', None)  # Get the color attribute from the zone
+            if not moved:
+                continue
 
-                    if color:
-                        # Use the zone's color
-                        color_code = self.get_color_code(color)
-                        movements.append(f"{Fore.WHITE}D{drone.id}-{color_code}{zone.name}{Style.RESET_ALL}")
-                    else:
-                        # No color specified, use default
-                        movements.append(f"D{drone.id}-{zone.name}")
-                        # # ---- Add to drone movements only if the drone managed to move
-                        # movements.append(f"D{drone.id}-{drone.position.name}")
+            # ------------------------------ Register the drone, cause it moved
+            drones_that_moved.add(drone.id)
+
+            # --------------------------- Drone entered a restricted connection
+            if (drone.state == DroneState.IN_TRANSIT
+                and drone.current_connection is not None):
+
+                connection = drone.current_connection
+                connection_name = (f"{connection.start}-{connection.end}")
+                movements.append(f"D{drone.id}-{connection_name}")
+
+            # ------------------------------------- Normal movement into a Zone
+            elif drone.position.name != old_position_name:
+                movements.append(f"D{drone.id}-{drone.position.name}")
 
         return movements
-
 
     def run(self) -> None:
         """Run the full simulation until all drones reach the end_hub"""
         while not all(drone.position.name == self.config.end_hub.name
                       for drone in self.drones):
             movements = self.simulate_turn()
+
+            # --------------------- If no drones moved the simulation is locked
+            if not movements:
+                print("ERROR: Simulation deadlock detected.")
+                print()
+
+                for drone in self.drones:
+                    if drone.position.name != self.config.end_hub.name:
+                        print(
+                            f"Drone {drone.id}: "
+                            f"position={drone.position.name}, "
+                            f"state={drone.state}, "
+                            f"path={drone.path}"
+                        )
+
+                return
             # ----------------- Print drone movements for this turn in one line
-            if movements:
-                print(" ".join(movements))
+            print(" ".join(movements))
+            # ------------------------------------------- Move to the next turn
             self.turn += 1
 
         print("\nAll drones reached the goal!")
         print(f"Total amount of turns: {self.turn - 1}")
-
-    def visualize(self) -> None:
-        """Visualize the current state of the simulation (placeholder)"""
-        pass
