@@ -8,7 +8,8 @@ class Zone(BaseModel):
     name: str = Field(pattern=r"^[^\s-]+$")
     x: int
     y: int
-    color: str
+    # ------------------------------------------ Accept only single-word colors
+    color: str = Field(pattern=r"^\S+$")
     zone_type: Optional[str] = Field(
         default="normal",
         pattern=r"^(normal|blocked|restricted|priority)$"

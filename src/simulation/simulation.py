@@ -24,6 +24,44 @@ class Simulation:
         self.capacity_manager: Optional[CapacityManager] = None
         self.turn: int = 1
 
+    def get_terminal_color(self, color_name: str) -> str:
+        """
+        Convert a color name from the map configuration into
+        a color that Rich can render.
+
+        The Zone model accepts any single-word color name.
+        This dictionary is ONLY for rendering and does not
+        restrict which colors are valid in the configuration.
+        """
+
+        color_map = {
+            "red": "#CD0000",
+            "green": "#476A00",
+            "blue": "#004D9A",
+            "orange": "#E67200",
+            "yellow": "#FFD403",
+            "cyan": "#00CEAB",
+            "magenta": "#FF00FF",
+            "purple": "#6800CF",
+            "pink": "#FF9BDE",
+            "brown": "#832B00",
+            "grey": "#808080",
+            "gold": "#B69700",
+            "lime": "#8BCF00",
+            "maroon": "#800040",
+            "darkred": "#670000",
+            "violet": "#B468FF",
+            "crimson": "#DC143C",
+            "rainbow": "#FFD8B3",
+            "white": "#FFFFFF",
+            "black": "#000000",
+        }
+
+        return color_map.get(
+            color_name.lower(),
+            "#FFFFFF"
+        )
+
     def print_movements(self,
                         movements: List[str]) -> None:
         """Print movements with the destination zone's color"""
@@ -42,10 +80,12 @@ class Simulation:
                 zone_name = parts[1]
                 zone = self.zone_map.get(zone_name)
 
-                if zone is not None:
-                    output.append(f"{drone_id}-{zone_name}", style=zone.color)
-                else:
+                if zone is None:
                     output.append(movement)
+                    continue
+
+                terminal_color = self.get_terminal_color(zone.color)
+                output.append(f"{drone_id}-{zone_name}", style=terminal_color)
 
             # ------------------------- Movement into connection (transit area)
             else:
@@ -355,8 +395,7 @@ class Simulation:
 
             # --------------------- If no drones moved the simulation is locked
             if not movements:
-                print("ERROR: Simulation deadlock detected.")
-                print()
+                print("ERROR: Simulation deadlock detected.\n")
 
                 for drone in self.drones:
                     if drone.position.name != self.config.end_hub.name:
