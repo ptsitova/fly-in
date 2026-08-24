@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field, PrivateAttr
-from typing import Optional
+from typing import Optional, Any
 
 
 class Zone(BaseModel):
@@ -20,7 +20,7 @@ class Zone(BaseModel):
     _current_drones: int = PrivateAttr(default=0)
 
     def __init__(self,
-                 **data):
+                 **data: Any) -> None:
         super().__init__(**data)
         self._current_drones = 0  # Initialize runtime state
 

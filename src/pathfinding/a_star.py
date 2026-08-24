@@ -1,4 +1,4 @@
-from typing import Optional, List, Dict, Tuple
+from typing import Optional, List, Dict, Tuple, Any
 from src.data_models.zone import Zone
 from src.data_models.connection import Connection
 import heapq
@@ -41,7 +41,7 @@ def build_graph(start_hub: Zone,
     all_zones: List[Zone] = [start_hub, end_hub, *hubs]
 
     # --- Creates a Dict with the name of the zone that returns the Zone object
-    zone_map: Dict = {zone.name: zone 
+    zone_map: Dict[str, Zone] = {zone.name: zone 
                       for zone in all_zones}
     # -------------------------------------------------- Creates weighted graph
     graph: Dict[str, List[Tuple[str, int]]] = {
@@ -90,7 +90,7 @@ def a_star(graph: Dict[str, List[Tuple[str, int]]],
         A List of zone names representing the cheapest path from start to goal.
     """
     # --------------------- Creates an empty List to store nodes to be explored
-    priority_queue: List = []
+    priority_queue: List[Any] = []
 
     # Pushes the initial(start) node to queue:
     # ------------------ estimated_total_cost = 0(cause start node) + heuristic
@@ -102,7 +102,7 @@ def a_star(graph: Dict[str, List[Tuple[str, int]]],
 
     # -------------- Dictionary to keep track of the cheapest path to each Zone
     # ----------------------- {zone_name: Tuple(current_cost_from_start, path)}
-    best_paths: Dict = {start.name: (0, [start.name])}
+    best_paths: Dict[str, tuple[int, list[str]]] = {start.name: (0, [start.name])}
 
     while priority_queue:
         # Removes and returns a node with the lowest estimated_total_cost
@@ -111,6 +111,7 @@ def a_star(graph: Dict[str, List[Tuple[str, int]]],
         # current_cost_from_start - The cost from start to current
         # current_zone - The name of the zone being explored
         # path - The path taken to reach current
+        path: List[str]
         (_,
          current_cost_from_start,
          current_zone,

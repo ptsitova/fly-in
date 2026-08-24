@@ -8,7 +8,7 @@ class Map:
     pass
 
 
-def main():
+def main() -> None:
     if len(sys.argv) == 2:
         map_path: str = sys.argv[1]
     else:

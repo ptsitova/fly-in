@@ -1,6 +1,6 @@
 from typing import NamedTuple, List
-from .zone import Zone
-from .connection import Connection
+from src.data_models.zone import Zone
+from src.data_models.connection import Connection
 
 class MapData(NamedTuple):
     """Immutable container for validated map data."""

@@ -1,5 +1,4 @@
 from typing import Optional, List, Dict, Tuple, Set
-from src.data_models import connection
 from src.data_models.map_data import MapData
 from src.data_models.zone import Zone
 from src.data_models.connection import Connection
@@ -464,7 +463,7 @@ class Simulation:
         # print(f"Created {len(self.drones)} drones")
 
         # ---------- Initialize zone_drone_count: all zones start with 0 drones
-        all_zones: List = [self.config.start_hub,
+        all_zones: List[Zone] = [self.config.start_hub,
                            self.config.end_hub,
                            *self.config.hubs]
         for zone in all_zones:

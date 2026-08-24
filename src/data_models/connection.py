@@ -1,4 +1,4 @@
-# from typing import Optional
+from typing import Any
 from pydantic import BaseModel, Field, PrivateAttr
 
 
@@ -9,7 +9,7 @@ class Connection(BaseModel):
     _current_drones: int = PrivateAttr(default=0)  # Runtime state
 
     def __init__(self,
-                 **data) -> None:
+                 **data: Any) -> None:
         super().__init__(**data)
         self._current_drones = 0  # Initialize runtime state
 

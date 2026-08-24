@@ -45,8 +45,8 @@ from typing import Any, List, Dict, Set
 from src.data_models.map_data import MapData
 from src.data_models.zone import Zone
 from src.data_models.connection import Connection
-from .map_validate import ValidateConfig
-from .utils import parse_zone, parse_connection, ConfigError
+from src.parsing.map_validate import ValidateConfig
+from src.parsing.utils import parse_zone, parse_connection, ConfigError
 
 
 class MapParser:
