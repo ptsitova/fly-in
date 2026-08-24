@@ -265,6 +265,125 @@ class Simulation:
         raise ValueError("No connection exists between "
                          f"{first_zone} and {second_zone}.")
 
+    def move_normal_drone(self, drone: Drone) -> bool:
+        """
+        Move a drone only if its next destination is NOT restricted.
+
+        This is used in Phase 1 of simulate_turn().
+        Restricted movements are started later in Phase 3.
+        """
+
+        # A drone currently travelling cannot move again.
+        if drone.state == DroneState.IN_TRANSIT:
+            return False
+
+        if not drone.path:
+            return False
+
+        # Remove the current position from the path if necessary.
+        if drone.path[0] == drone.position.name:
+            drone.path.pop(0)
+
+        if not drone.path:
+            return False
+
+        next_zone_name = drone.path[0]
+        next_zone = self.zone_map[next_zone_name]
+
+        # Do not enter blocked zones.
+        if next_zone.zone_type == "blocked":
+            return False
+
+        # IMPORTANT:
+        # Restricted movement is handled separately in Phase 3.
+        if next_zone.zone_type == "restricted":
+            return False
+
+        connection_name = self.get_connection_name(
+            drone.position.name,
+            next_zone_name
+        )
+
+        # Check connection capacity.
+        if not self.can_use_connection(
+            drone,
+            connection_name
+        ):
+            return False
+
+        # Check destination capacity.
+        if not self.can_move_to_zone(
+            drone,
+            next_zone_name
+        ):
+            return False
+
+        old_position = drone.position
+
+        # Leave current zone.
+        old_position.current_drones -= 1
+
+        if old_position.current_drones < 0:
+            old_position.current_drones = 0
+
+        # Enter next zone.
+        next_zone.current_drones += 1
+
+        drone.previous_position = old_position
+        drone.position = next_zone
+        drone.state = DroneState.AT_ZONE
+
+        # Remove the destination from the path.
+        drone.path.pop(0)
+
+        return True
+
+    def start_restricted_move(self, drone: Drone) -> bool:
+        """
+        Start a restricted transit.
+
+        This does NOT complete the transit.
+        Completion happens during the next turn.
+        """
+
+        # A drone already in transit cannot start another movement
+        if drone.state == DroneState.IN_TRANSIT:
+            return False
+
+        if not drone.path:
+            return False
+
+        # Remove current position from the path
+        if drone.path[0] == drone.position.name:
+            drone.path.pop(0)
+
+        if not drone.path:
+            return False
+
+        next_zone_name = drone.path[0]
+        next_zone = self.zone_map[next_zone_name]
+
+        # This function only handles restricted zones
+        if next_zone.zone_type != "restricted":
+            return False
+
+        connection_name = self.get_connection_name(
+            drone.position.name,
+            next_zone_name
+        )
+
+        # Check the connection capacity
+        if not self.can_use_connection(
+            drone,
+            connection_name
+        ):
+            return False
+
+        return self.start_transit(
+            drone,
+            connection_name
+        )
+
     def move_drone(self, drone: Drone) -> bool:
         """Move a drone one step along its path."""
         # ----------------------------- Option#1: Drone is currently in transit
@@ -343,8 +462,29 @@ class Simulation:
         return color_mapping.get(color_name.lower(), Fore.WHITE)
 
     def simulate_turn(self) -> List[str]:
-        """Simulate one turn and return a list of drone movements"""
+        """
+        Simulate one turn and return a list of drone movements.
+
+        Turn order:
+        PHASE 1:
+            Move drones already standing in zones to normal,
+            priority, or goal zones.
+        PHASE 2:
+            Complete drones that were already travelling through
+            restricted connections.
+        PHASE 3:
+            Start new restricted transits.
+
+        Each drone can perform only ONE action per turn.
+        """
         movements: List[str] = []
+
+        # ---------- Get info about drones in transit at the start of this turn
+        drones_in_transit_at_start: Set[int] = {
+            drone.id
+            for drone in self.drones
+            if drone.state == DroneState.IN_TRANSIT
+        }
 
         # ------ Keep track of drones that performed an action during this turn
         drones_that_moved: Set[int] = set()
@@ -352,7 +492,31 @@ class Simulation:
         # ---------------------- PHASE 1: Complete all restricted-zone transits
         for drone in self.drones:
 
-            if drone.state != DroneState.IN_TRANSIT:
+            # ------------------------------------------- Skip delivered drones
+            if drone.position.name == self.config.end_hub.name:
+                continue
+
+            # ----------------------------- Skip drones currently in transition
+            if drone.id in drones_in_transit_at_start:
+                continue
+
+            old_position_name = drone.position.name
+            moved = self.move_normal_drone(drone)
+
+            if not moved:
+                continue
+
+            # --------------------- Remember this drone, cause it already moved
+            drones_that_moved.add(drone.id)
+
+            movements.append(f"D{drone.id}-{drone.position.name}")
+
+        # ----------- PHASE 2: Complete transits from the beginning of the turn
+        # ------------------------------------------------- Release connections
+        for drone in self.drones:
+
+            # -------------- Only complete drones that were in transit at start
+            if drone.id not in drones_in_transit_at_start:
                 continue
 
             old_position_name = drone.position.name
@@ -361,47 +525,38 @@ class Simulation:
             if not moved:
                 continue
 
-            # --------------------- Remember this drone, cause it already moved
+            # ------------------------------ Register the drone, cause it moved
             drones_that_moved.add(drone.id)
 
+            # ------------------------------------- Normal movement into a Zone
             if drone.position.name != old_position_name:
                 movements.append(f"D{drone.id}-{drone.position.name}")
 
-        # -------------------- PHASE 2: Move drones that are currently in zones
+        # ------------------------------ PHASE 3: Start new restricted transits
         for drone in self.drones:
-
-            # ------------------------------------- Skip drones already at goal
             if drone.position.name == self.config.end_hub.name:
                 continue
 
-            # -------------------------- Check if drone already moved this turn
             if drone.id in drones_that_moved:
                 continue
 
-            # --------------------- Skip drones still in transit (from Phase 1)
             if drone.state == DroneState.IN_TRANSIT:
                 continue
 
-            old_position_name = drone.position.name
-            moved = self.move_drone(drone)
+            moved = self.start_restricted_move(drone)
 
             if not moved:
                 continue
 
-            # ------------------------------ Register the drone, cause it moved
             drones_that_moved.add(drone.id)
+            connection = drone.current_connection
 
-            # --------------------------- Drone entered a restricted connection
-            if (drone.state == DroneState.IN_TRANSIT
-                and drone.current_connection is not None):
-
-                connection = drone.current_connection
-                connection_name = (f"{connection.start}-{connection.end}")
+            if connection is not None:
+                connection_name = f"{connection.start}-{connection.end}"
                 movements.append(f"D{drone.id}-{connection_name}")
 
-            # ------------------------------------- Normal movement into a Zone
-            elif drone.position.name != old_position_name:
-                movements.append(f"D{drone.id}-{drone.position.name}")
+        # ------------------------- Sort by drone ID, just for the clean output
+        movements.sort(key=lambda movement: int(movement.split("-")[0][1:]))
 
         return movements
 
