@@ -9,8 +9,10 @@ class Zone(BaseModel):
     x: int
     y: int
     color: str
-    zone_type: Optional[str] = Field(default="normal",
-        pattern=r"^(normal|blocked|restricted|priority)$")
+    zone_type: Optional[str] = Field(
+        default="normal",
+        pattern=r"^(normal|blocked|restricted|priority)$"
+        )
     # ---------------------------------------------- Default to 1, must be >= 1
     max_drones: Optional[int] = Field(default=1, ge=1)
     # ------------------------------- Runtime state (not validated by Pydantic)

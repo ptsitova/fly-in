@@ -1,4 +1,3 @@
-
 PYTHON = python3
 VENV = .venv
 CONFIG = "maps/test_map.txt"
@@ -14,7 +13,7 @@ install: venv
 	$(PIP) install --upgrade pip
 	$(PIP) install -r requirements.txt
 	$(PIP) install -U pydantic
-	$(PIP) install colorama
+	$(PIP) install rich
 
 run:
 	$(PYTHON_VENV) main.py $(CONFIG)

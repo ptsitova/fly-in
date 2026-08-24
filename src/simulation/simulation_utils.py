@@ -2,10 +2,6 @@ from typing import List, Dict
 from src.data_models.connection import Connection
 from src.data_models.drone import Drone
 from src.data_models.zone import Zone
-# from colorama import Fore, Style
-# import colorama
-
-# colorama.init()
 
 
 class ConnectionState:
@@ -46,28 +42,3 @@ class CapacityManager:
     def can_use_connection(self,
                            connection_name: str) -> bool:
         return not self.connections[connection_name].connection.is_full()
-
-
-# def get_color_code(color_name: str) -> str:
-#     """Map a color name to a colorama Fore color code"""
-#     color_mapping = {
-#         "red": Fore.RED,
-#         "green": Fore.GREEN,
-#         "yellow": Fore.LIGHTYELLOW_EX,
-#         "blue": Fore.BLUE,
-#         "cyan": Fore.CYAN,
-#         "white": Fore.WHITE,
-#         "orange": Fore.YELLOW,
-#         "purple": Fore.MAGENTA,
-#     }
-#     # --------------------------------- Default to white if color not found
-#     return color_mapping.get(color_name.lower(), Fore.WHITE)
-
-
-# def color_text(text: str,
-#                color_name: str) -> str:
-#     """Return text displayed in the requested color"""
-
-#     color = get_color_code(color_name)
-
-#     return f"{color}{text}{Style.RESET_ALL}"
