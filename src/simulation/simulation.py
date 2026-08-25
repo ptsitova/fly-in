@@ -14,6 +14,8 @@ console = Console()
 class Simulation:
     def __init__(self,
                  config: MapData) -> None:
+        """Initialize Simulation class, create all the needed variables"""
+
         self.config = config
         self.drones: List[Drone] = []
         self.graph: Dict[str, List[Tuple[str, int]]] = {}
@@ -95,17 +97,21 @@ class Simulation:
     def can_move_to_zone(self,
                          drone: Drone,
                          zone_name: str) -> bool:
-        """Check if a drone can move to a zone (respecting zone capacity)"""
+        """Check if a drone can move to a zone (respect zone capacity)"""
+
         if not self.capacity_manager:
             return False
+
         return self.capacity_manager.can_enter_zone(zone_name)
 
     def can_use_connection(self,
                            drone: Drone,
                            connection_name: str) -> bool:
-        """Check if a drone can use a connection (respecting connection capacity)"""
+        """Check if drone can use connection (respect connection capacity)"""
+
         if not self.capacity_manager:
             return False
+
         return self.capacity_manager.can_use_connection(connection_name)
 
     def get_connection_name(self,
@@ -129,13 +135,14 @@ class Simulation:
                       drone: Drone,
                       connection_name: str) -> bool:
         """Start a drone's transit over a connection to a restricted zone"""
+
         if connection_name not in self.connection_states:
             return False
 
         connection_state = self.connection_states[connection_name]
 
         if (connection_state.connection.current_drones
-            >= connection_state.connection.max_link_capacity):
+                >= connection_state.connection.max_link_capacity):
             return False
 
         # ---------------------------------------------- Reserve the connection
@@ -153,6 +160,7 @@ class Simulation:
         This does NOT complete the transit.
         Completion happens during the next turn.
         """
+
         # A drone already in transit cannot start another movement
         if not drone.path or drone.state == DroneState.IN_TRANSIT:
             return False
@@ -173,7 +181,7 @@ class Simulation:
         connection_name = self.get_connection_name(drone.position.name,
                                                    next_zone_name)
         # --------------------------------------- Check the connection capacity
-        if not self.can_use_connection(drone,connection_name):
+        if not self.can_use_connection(drone, connection_name):
             return False
 
         return self.start_transit(drone, connection_name)
@@ -181,6 +189,7 @@ class Simulation:
     def complete_transit(self,
                          drone: Drone) -> bool:
         """Complete a drone's transit to a restricted zone"""
+
         if drone.current_connection is None:
             return False
 
@@ -215,8 +224,8 @@ class Simulation:
 
         # -------------------------------------------------------- Safety check
         if (self.connection_states[
-            connection_name
-            ].connection.current_drones < 0):
+                connection_name
+                ].connection.current_drones < 0):
 
             self.connection_states[
                 connection_name
@@ -241,6 +250,7 @@ class Simulation:
         This is used in Phase 1 of simulate_turn().
         Restricted movements are started later in Phase 3.
         """
+
         if not drone.path or drone.state == DroneState.IN_TRANSIT:
             return False
 
@@ -256,7 +266,7 @@ class Simulation:
 
         # Do not enter blocked zones, restricted movement is handled separately
         if (next_zone.zone_type == "blocked"
-            or next_zone.zone_type == "restricted"):
+                or next_zone.zone_type == "restricted"):
             return False
 
         connection_name = self.get_connection_name(drone.position.name,
@@ -302,6 +312,7 @@ class Simulation:
 
         Each drone can perform only ONE action per turn.
         """
+
         movements: List[str] = []
 
         # ---------- Get info about drones in transit at the start of this turn
@@ -388,8 +399,11 @@ class Simulation:
 
     def run(self) -> None:
         """Run the full simulation until all drones reach the end_hub"""
-        while not all(drone.position.name == self.config.end_hub.name
-                      for drone in self.drones):
+
+        while not all(
+                drone.position.name == self.config.end_hub.name
+                for drone in self.drones
+                ):
             movements = self.simulate_turn()
 
             # --------------------- If no drones moved the simulation is locked
@@ -417,8 +431,6 @@ class Simulation:
     def calculate_shortest_path(self) -> None:
         """Assign the shortest path to each drone using A* algorithm"""
 
-        # print("\ncalculating shortest paths with A*...")
-
         for drone in self.drones:
             drone.path = a_star(self.graph,
                                 self.zone_map,
@@ -426,7 +438,8 @@ class Simulation:
                                 self.config.end_hub)
 
             if not drone.path:
-                print(f"ERROR: Drone {drone.id} has NO PATH! Check graph connections.")
+                print(f"ERROR: Drone {drone.id} has NO PATH! " +
+                      "Check graph connections.")
 
     def set_the_graph(self) -> None:
         """Build the graph and zone_map for pathfinding"""
@@ -438,6 +451,7 @@ class Simulation:
         # --------------------- Initialize connection_map and connection_states
         self.connection_map = {}
         self.connection_states = {}
+
         for conn in self.config.connections:
             connection_name = f"{conn.start}-{conn.end}"
             self.connection_map[connection_name] = conn
@@ -445,27 +459,30 @@ class Simulation:
 
             # ------------------------------------------ Add reverse connection
             reverse_connection_name = f"{conn.end}-{conn.start}"
+
             self.connection_map[reverse_connection_name] = conn
-            self.connection_states[reverse_connection_name] = ConnectionState(conn)
+
+            self.connection_states[
+                reverse_connection_name
+                ] = ConnectionState(conn)
 
         # ------------------------------------------ Initialize CapacityManager
-        self.capacity_manager = CapacityManager(self.zone_map, self.connection_states)
+        self.capacity_manager = CapacityManager(self.zone_map,
+                                                self.connection_states)
 
     def create_drones(self) -> None:
         """Create drones at the start_hub and assign them IDs"""
 
-        # print("\ncreating drones...")
-
         for i in range(1, self.config.nb_drones + 1):
             drone = Drone(id=i, position=self.config.start_hub)
-            drone.state = DroneState.INACTIVE  # Initialize state
+            drone.state = DroneState.INACTIVE  # Initialize drone state
             self.drones.append(drone)
-        # print(f"Created {len(self.drones)} drones")
 
         # ---------- Initialize zone_drone_count: all zones start with 0 drones
         all_zones: List[Zone] = [self.config.start_hub,
-                           self.config.end_hub,
-                           *self.config.hubs]
+                                 self.config.end_hub,
+                                 *self.config.hubs]
         for zone in all_zones:
             zone.current_drones = 0
+
         self.config.start_hub.current_drones = len(self.drones)

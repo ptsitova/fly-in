@@ -1,6 +1,6 @@
 from src.data_models.zone import Zone
 from src.data_models.connection import Connection
-from typing import List, Optional
+from typing import List
 from enum import Enum, auto
 
 
@@ -11,7 +11,7 @@ class DroneState(Enum):
 
 
 class Drone:
-    """Represents a drone in the simulation."""
+    """Represents a drone in the simulation"""
     id: int
     path: List[str] | None
     position: Zone
@@ -22,6 +22,7 @@ class Drone:
     def __init__(self,
                  id: int,
                  position: Zone) -> None:
+        """Initialize the drone"""
         self.id = id
         self.position = position
         self.path = []

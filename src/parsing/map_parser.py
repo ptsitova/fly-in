@@ -1,44 +1,3 @@
-# g_fly_in
-# │
-# │───README.md
-# │───Makefile
-# │───.gitignore
-# │───requirements.txt
-# │───main.py
-# │
-# └───maps
-# │   │
-# │   └───test_map.txt
-# │ 
-# │   
-# └───src
-#     │
-#     └───data_models
-#     │   │ 
-#     │   │───__init__.py
-#     │   │───connection.py
-#     │   │───drone.py
-#     │   │───map_data.py
-#     │   └───zone.py
-#     │
-#     └───parsing
-#     │   │ 
-#     │   │───__init__.py
-#     │   │───map_parser.py
-#     │   │───map_validate.py
-#     │   └───utils.py
-#     │
-#     └───pathfinding
-#     │   │ 
-#     │   │───__init__.py
-#     │   │───a_star.py
-#     │   └───pathfinding_utils.py
-#     │
-#     └───simulation
-#         │ 
-#         │───__init__.py
-#         └───simulation.py
-
 import sys
 from pathlib import Path
 from typing import Any, List, Dict, Set
@@ -66,7 +25,6 @@ class MapParser:
             end_hub=validated_data.end_hub,
             connections=validated_data.connections,
         )
-        # print(self.data)
         return self.data
 
     def _file_check(self,
@@ -86,26 +44,29 @@ class MapParser:
             with path.open("r") as map_file:
                 for i, map_line in enumerate(map_file, start=1):
                     line = map_line.strip()
-                    # ------------------------------ check if the line is valid
+                    # ------------------------------ Check if the line is valid
                     if not line or line.startswith("#"):
                         continue  # Skip empty lines and comments
                     if ":" not in line:
                         raise ConfigError("Missing ':' separator", i)
-                    # ------------------------------------- get and clean input
+                    # ------------------------------------- Get and clean input
                     key, value = line.split(":", maxsplit=1)
                     key = key.strip()
                     value = value.strip()
-                    # ---------------------- place hub and connections in Lists
+                    # ---------------------- Place hub and connections in Lists
                     if key in ("hub", "connection"):
                         if key not in raw_data:
-                            raw_data[key] = []  # creates a List
-                        raw_data[key].append(value)  # appends to it
+                            raw_data[key] = []  # Creates a List
+                        raw_data[key].append(value)  # Appends to it
                         continue
-                    # ------------------------------------ check for duplicates
+                    # ------------------------------------ Check for duplicates
                     if key in raw_data:
-                        raise ConfigError("Duplicate data is not allowed in the configuration file. Exception: hub, connection", i)
+                        raise ConfigError("Duplicate data is not allowed in " +
+                                          "the configuration file. " +
+                                          "Exception: hub, connection", i)
                     if key == "nb_drones" and raw_data:
-                        raise ConfigError("'nb_drones' must be the first non-comment line in the config file.", i)
+                        raise ConfigError("'nb_drones' must be the first " +
+                                          "non-comment line in config file", i)
                     raw_data[key] = value
 
         except FileNotFoundError:
@@ -121,8 +82,6 @@ class MapParser:
             print(f"ERROR: Permissions for file {path} are denied.")
             sys.exit(1)
 
-        # print(f"Raw Data: {raw_data}\n")
-
         return raw_data
 
     def _validate_data(self,
@@ -134,9 +93,12 @@ class MapParser:
                     raise ConfigError(f"Missing required field: '{field}'", 0)
 
             nb_drones = int(raw_data["nb_drones"])
-            start_hub = parse_zone(raw_data["start_hub"], nb_drones, start_end_hub=True)
-            end_hub = parse_zone(raw_data["end_hub"], nb_drones, start_end_hub=True)
-            hubs = [parse_zone(hub_str,  nb_drones) for hub_str in raw_data.get("hub", [])]
+            start_hub = parse_zone(raw_data["start_hub"],
+                                   nb_drones, start_end_hub=True)
+            end_hub = parse_zone(raw_data["end_hub"],
+                                 nb_drones, start_end_hub=True)
+            hubs = [parse_zone(hub_str,  nb_drones)
+                    for hub_str in raw_data.get("hub", [])]
             connections = [parse_connection(conn_str)
                            for conn_str in raw_data.get("connection", [])]
 

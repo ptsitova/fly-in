@@ -21,8 +21,9 @@ class Zone(BaseModel):
 
     def __init__(self,
                  **data: Any) -> None:
+        """Initialize runtime state"""
         super().__init__(**data)
-        self._current_drones = 0  # Initialize runtime state
+        self._current_drones = 0
 
     @property
     def current_drones(self) -> int:

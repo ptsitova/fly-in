@@ -23,7 +23,14 @@ debug:
 
 lint:
 	@echo "Running flake8"
-	$(PYTHON_VENV) -m flake8 .
+	$(PYTHON_VENV) -m flake8 . \
+		--exclude=Makefile \
+		--exclude=__pycache__ \
+		--exclude=README.md \
+		--exclude=requirements.txt \
+		--exclude=maps/. \
+		--exclude=$(VENV)
+
 	@echo "Running mypy"
 	$(PYTHON_VENV) -m mypy . \
 		--warn-return-any \
@@ -34,7 +41,13 @@ lint:
 
 lint-strict:
 	@echo "Running flake8"
-	$(PYTHON_VENV) -m flake8 .
+	$(PYTHON_VENV) -m flake8 . \
+		--exclude=Makefile \
+		--exclude=__pycache__ \
+		--exclude=README.md \
+		--exclude=requirements.txt \
+		--exclude=maps/. \
+		--exclude=$(VENV)
 	@echo "Running mypy --strict"
 	$(PYTHON_VENV) -m mypy . \
 		--strict

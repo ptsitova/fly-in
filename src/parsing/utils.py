@@ -3,16 +3,22 @@ from src.data_models.connection import Connection
 
 
 class ConfigError(Exception):
+
     def __init__(self,
                  message: str,
                  line: int) -> None:
+        """Initialize ConfigError class with custom message"""
+
         if line != 0:
             super().__init__(f"{message} (line {line})")
         else:
             super().__init__(message)
 
 
-def parse_zone(zone_str: str, nb_drones: int, start_end_hub: bool = False) -> Zone:
+def parse_zone(zone_str: str,
+               nb_drones: int,
+               start_end_hub: bool = False) -> Zone:
+    """Parses the Zone or hub item, checks for the metadata"""
 
     parts = zone_str.split()
 
@@ -27,8 +33,11 @@ def parse_zone(zone_str: str, nb_drones: int, start_end_hub: bool = False) -> Zo
     color = "none"
     zone_type = "normal"
     max_drones = 1
-    if start_end_hub == True:
+
+    # -------------------- Make sure start and end hubs do not have drone limit
+    if start_end_hub is True:
         max_drones = nb_drones
+
     # --------------------------------- Exit earlier cause no metadata detected
     if len(parts) == 3:
         return Zone(
@@ -39,18 +48,18 @@ def parse_zone(zone_str: str, nb_drones: int, start_end_hub: bool = False) -> Zo
             zone_type="normal",
             max_drones=1,
             )
+
+    # --------------------------------------- Checks syntax around the metadata
     if not (parts[3].startswith("[") and parts[-1].endswith("]")):
         raise ConfigError(f"Invalid metadata format in zone '{zone_str}'. "
-                      "Expected [key=value key=value].", 0)
+                          "Expected [key=value key=value].", 0)
 
-    # ---------------------------------------------------------- Parse metadata
+    # ----------------------------------------- Stores clean metadata in a list
     metadata_parts = zone_str.split("[")[1].strip("]")
-    # print(metadata_parts)
     metadata_list = metadata_parts.split()
 
-    # --------------------------- Splits on spaces and takes 3rd part(metadata)
     for metadata in metadata_list:
-    # -------------------------------------------------------- Check the syntax
+        # ---------------------------------------------------- Check the syntax
         if "=" not in metadata:
             raise ConfigError(f"Invalid metadata format in zone '{zone_str}'. "
                               "Expected [key=value].", 0)
@@ -63,17 +72,20 @@ def parse_zone(zone_str: str, nb_drones: int, start_end_hub: bool = False) -> Zo
             color = value
     # ------------------------------------------------------- Set the zone type
         elif key == "zone":
+
             if value not in {"normal", "blocked", "restricted", "priority"}:
-                raise ConfigError(f"Invalid zone type: '{value}'. Must be one "
-                                  "of: normal, blocked, restricted, priority."
-                                  , 0)
+                raise ConfigError(f"Invalid zone type: '{value}'. Must be: "
+                                  "normal, blocked, restricted, priority.", 0)
             zone_type = value
     # ------------------------------------------------ Set the Max drones value
         elif key == "max_drones":
             try:
-                if start_end_hub == True:
+
+                if start_end_hub is True:
                     continue
-                int_value = int(value) 
+
+                int_value = int(value)
+
                 if int_value <= 0:
                     raise ConfigError(f"Invalid max_drones: '{value}'. "
                                       "Must be a positive integer.", 0)
@@ -96,6 +108,8 @@ def parse_zone(zone_str: str, nb_drones: int, start_end_hub: bool = False) -> Zo
 
 
 def parse_connection(conn_str: str) -> Connection:
+    """Parses the Connection item, checks for the metadata"""
+
     parts = conn_str.split(maxsplit=1)
     connection = parts[0]
 
@@ -111,11 +125,14 @@ def parse_connection(conn_str: str) -> Connection:
     # ---------------------------------------------------------- Parse metadata
     if len(parts) > 1:
         metadata = parts[1].strip()
+
         if not (metadata.startswith("[") and metadata.endswith("]")):
             raise ConfigError("Invalid metadata format in connection "
                               f"'{conn_str}'. Expected '[key=value]'.", 0)
 
-        metadata_content = metadata[1:-1].strip()  # ---------- Remove brackets
+        # -------------------------------- Check the syntax and remove brackets
+        metadata_content = metadata[1:-1].strip()
+
         if "=" not in metadata_content:
             raise ConfigError("Invalid metadata format in connection "
                               f"'{conn_str}'. Expected 'key=value'.", 0)
@@ -127,6 +144,7 @@ def parse_connection(conn_str: str) -> Connection:
         if key == "max_link_capacity":
             try:
                 max_link_capacity = int(value)
+
                 if max_link_capacity <= 0:
                     raise ConfigError(f"Invalid max_link_capacity: '{value}'. "
                                       "Must be a positive integer.", 0)

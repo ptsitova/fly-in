@@ -5,7 +5,7 @@ from typing import List
 
 
 class ValidateConfig(BaseModel):
-    """Validates map configuration model using pydantic."""
+    """Validates map configuration model using pydantic"""
     nb_drones: PositiveInt
     start_hub: Zone
     hubs: List[Zone]

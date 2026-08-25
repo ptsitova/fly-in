@@ -41,8 +41,8 @@ def build_graph(start_hub: Zone,
     all_zones: List[Zone] = [start_hub, end_hub, *hubs]
 
     # --- Creates a Dict with the name of the zone that returns the Zone object
-    zone_map: Dict[str, Zone] = {zone.name: zone 
-                      for zone in all_zones}
+    zone_map: Dict[str, Zone] = {zone.name: zone
+                                 for zone in all_zones}
     # -------------------------------------------------- Creates weighted graph
     graph: Dict[str, List[Tuple[str, int]]] = {
         zone.name: []
@@ -57,7 +57,7 @@ def build_graph(start_hub: Zone,
 
         # ---------------------------- Do not allow paths through blocked Zones
         if (start_zone.zone_type == "blocked"
-            or end_zone.zone_type == "blocked"):
+                or end_zone.zone_type == "blocked"):
             continue
 
         # --------------------------------------------------- Assign Zone costs
@@ -98,11 +98,12 @@ def a_star(graph: Dict[str, List[Tuple[str, int]]],
     # ------------------ current_zone_name = start.name
     # ------------------ path = for now the path is just a starting Zone
     heapq.heappush(priority_queue,
-                   (0 + heuristic(start, goal), 0 , start.name, [start.name]))
+                   (0 + heuristic(start, goal), 0, start.name, [start.name]))
 
     # -------------- Dictionary to keep track of the cheapest path to each Zone
     # ----------------------- {zone_name: Tuple(current_cost_from_start, path)}
-    best_paths: Dict[str, tuple[int, list[str]]] = {start.name: (0, [start.name])}
+    best_paths: Dict[str, tuple[int, list[str]]]
+    best_paths = {start.name: (0, [start.name])}
 
     while priority_queue:
         # Removes and returns a node with the lowest estimated_total_cost
@@ -127,8 +128,8 @@ def a_star(graph: Dict[str, List[Tuple[str, int]]],
             cost_from_start = current_cost_from_start + weight
             # ------------------------------------------ Check for bettter path
             if neighbor not in best_paths or (
-                cost_from_start < best_paths[neighbor][0]
-                ):
+                    cost_from_start < best_paths[neighbor][0]):
+
                 # ----------- Update best_path if found a better path(Tuple it)
                 best_paths[neighbor] = (cost_from_start, path + [neighbor])
                 # -------------------- Calculate estimated_total_cost(Tuple it)
