@@ -1,0 +1,20 @@
+# Bug proof: parse_zone early exit ignores nb_drones for start/end hubs
+#
+# The end_hub line below has no [...] metadata.
+# parse_zone() sets max_drones = nb_drones = 3 correctly, but then
+# hits the early return (len(parts) == 3) and hardcodes max_drones=1.
+#
+# Expected if fixed: all 3 drones reach the goal.
+# Actual (bugged):   drone 1 arrives, goal is "full" (max_drones=1),
+#                    drones 2 and 3 deadlock.
+
+nb_drones: 3
+
+start_hub: start 0 0 [color=green]
+
+end_hub: goal 2 0
+
+hub: middle 1 0 [color=blue]
+
+connection: start-middle
+connection: middle-goal

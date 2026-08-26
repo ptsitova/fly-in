@@ -1,0 +1,20 @@
+# Bug proof: calculate_shortest_path prints error but does not abort
+#
+# The goal has no connections. A* returns None for every drone.
+# calculate_shortest_path() prints "ERROR: Drone 1 has NO PATH!"
+# but does not call sys.exit() or raise an exception.
+# run() then starts, simulate_turn() produces no movements,
+# and a second misleading "Simulation deadlock detected" error fires.
+#
+# Expected if fixed: program exits after the first error.
+# Actual (bugged):   two error messages, the second obscures the real cause.
+
+nb_drones: 1
+
+start_hub: start 0 0 [color=green]
+
+end_hub: goal 5 5 [color=yellow]
+
+hub: island 2 2 [color=blue]
+
+connection: start-island
