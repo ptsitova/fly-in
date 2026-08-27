@@ -5,7 +5,7 @@ from src.data_models.zone import Zone
 from src.data_models.connection import Connection
 from src.data_models.drone import Drone, DroneState
 from src.simulation.simulation_utils import CapacityManager, ConnectionState
-from src.simulation.simulation_utils import print_movements
+from src.simulation.simulation_utils import VisualizationManager
 from src.pathfinding.a_star import a_star, build_graph
 
 
@@ -347,7 +347,8 @@ class Simulation:
 
                 return
             # ----------------- Print drone movements for this turn in one line
-            print_movements(self.zone_map, movements)
+            visualize = VisualizationManager()
+            visualize.print_movements(self.zone_map, movements)
             # ------------------------------------------- Move to the next turn
             self.turn += 1
 
