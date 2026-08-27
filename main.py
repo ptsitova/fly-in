@@ -4,10 +4,6 @@ from src.data_models.map_data import MapData
 from src.simulation.simulation import Simulation
 
 
-class Map:
-    pass
-
-
 def main() -> None:
     if len(sys.argv) == 2:
         map_path: str = sys.argv[1]
@@ -15,9 +11,9 @@ def main() -> None:
         print("Usage: python main.py <config_file_path>")
         sys.exit(1)
 
-    config = MapParser()
+    map_parser = MapParser()
 
-    map_data: MapData = config.parse_from_file(map_path)
+    map_data: MapData = map_parser.parse_from_file(map_path)
 
     simulation = Simulation(map_data)
     simulation.create_drones()

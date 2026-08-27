@@ -1,14 +1,12 @@
+import sys
 from typing import Optional, List, Dict, Tuple, Set
 from src.data_models.map_data import MapData
 from src.data_models.zone import Zone
 from src.data_models.connection import Connection
 from src.data_models.drone import Drone, DroneState
 from src.simulation.simulation_utils import CapacityManager, ConnectionState
+from src.simulation.simulation_utils import print_movements
 from src.pathfinding.a_star import a_star, build_graph
-from rich.console import Console
-from rich.text import Text
-
-console = Console()
 
 
 class Simulation:
@@ -25,77 +23,7 @@ class Simulation:
         self.capacity_manager: Optional[CapacityManager] = None
         self.turn: int = 1
 
-    def get_terminal_color(self, color_name: str) -> str:
-        """
-        Convert a color name from the map configuration into
-        a color that Rich can render.
-
-        The Zone model accepts any single-word color name.
-        This dictionary is ONLY for rendering and does not
-        restrict which colors are valid in the configuration.
-        """
-
-        color_map = {
-            "red": "#CD0000",
-            "green": "#476A00",
-            "blue": "#004D9A",
-            "orange": "#E67200",
-            "yellow": "#FFD403",
-            "cyan": "#00CEAB",
-            "magenta": "#FF00FF",
-            "purple": "#6800CF",
-            "pink": "#FF9BDE",
-            "brown": "#832B00",
-            "grey": "#808080",
-            "gold": "#B69700",
-            "lime": "#8BCF00",
-            "maroon": "#800040",
-            "darkred": "#670000",
-            "violet": "#B468FF",
-            "crimson": "#DC143C",
-            "rainbow": "#FFD8B3",
-            "white": "#FFFFFF",
-            "black": "#000000",
-        }
-
-        return color_map.get(
-            color_name.lower(),
-            "#FFFFFF"
-        )
-
-    def print_movements(self,
-                        movements: List[str]) -> None:
-        """Print movements with the destination zone's color"""
-
-        output = Text()
-
-        for index, movement in enumerate(movements):
-            if index > 0:
-                output.append(" ")
-
-            parts = movement.split("-")
-
-            # ------------------------------------- Normal movement to the Zone
-            if len(parts) == 2:
-                drone_id = parts[0]
-                zone_name = parts[1]
-                zone = self.zone_map.get(zone_name)
-
-                if zone is None:
-                    output.append(movement)
-                    continue
-
-                terminal_color = self.get_terminal_color(zone.color)
-                output.append(f"{drone_id}-{zone_name}", style=terminal_color)
-
-            # ------------------------- Movement into connection (transit area)
-            else:
-                output.append(movement)
-
-        console.print(output)
-
     def can_move_to_zone(self,
-                         drone: Drone,
                          zone_name: str) -> bool:
         """Check if a drone can move to a zone (respect zone capacity)"""
 
@@ -105,7 +33,6 @@ class Simulation:
         return self.capacity_manager.can_enter_zone(zone_name)
 
     def can_use_connection(self,
-                           drone: Drone,
                            connection_name: str) -> bool:
         """Check if drone can use connection (respect connection capacity)"""
 
@@ -180,8 +107,8 @@ class Simulation:
 
         connection_name = self.get_connection_name(drone.position.name,
                                                    next_zone_name)
-        # --------------------------------------- Check the connection capacity
-        if not self.can_use_connection(drone, connection_name):
+        # -- Check the connection capacity(zone capacity will be checked later)
+        if not self.can_use_connection(connection_name):
             return False
 
         return self.start_transit(drone, connection_name)
@@ -199,7 +126,7 @@ class Simulation:
         destination_name = drone.path[0]
 
         # --------------------- Check destination BEFORE leaving the connection
-        if not self.can_move_to_zone(drone, destination_name):
+        if not self.can_move_to_zone(destination_name):
             return False
 
         destination = self.zone_map[destination_name]
@@ -273,10 +200,10 @@ class Simulation:
                                                    next_zone_name)
 
         # ---------------------------------- Check connection & zone capacities
-        if not self.can_use_connection(drone, connection_name):
+        if not self.can_use_connection(connection_name):
             return False
 
-        if not self.can_move_to_zone(drone, next_zone_name):
+        if not self.can_move_to_zone(next_zone_name):
             return False
 
         old_position = drone.position
@@ -325,7 +252,7 @@ class Simulation:
         # ------ Keep track of drones that performed an action during this turn
         drones_that_moved: Set[int] = set()
 
-        # ---------------------- PHASE 1: Complete all restricted-zone transits
+        # -------------------- PHASE 1: Normal movement to non-restricted zones
         for drone in self.drones:
 
             # ------------------------------------------- Skip delivered drones
@@ -336,7 +263,6 @@ class Simulation:
             if drone.id in drones_in_transit_at_start:
                 continue
 
-            old_position_name = drone.position.name
             moved = self.move_normal_drone(drone)
 
             if not moved:
@@ -421,7 +347,7 @@ class Simulation:
 
                 return
             # ----------------- Print drone movements for this turn in one line
-            self.print_movements(movements)
+            print_movements(self.zone_map, movements)
             # ------------------------------------------- Move to the next turn
             self.turn += 1
 
@@ -440,6 +366,7 @@ class Simulation:
             if not drone.path:
                 print(f"ERROR: Drone {drone.id} has NO PATH! " +
                       "Check graph connections.")
+                sys.exit(1)
 
     def set_the_graph(self) -> None:
         """Build the graph and zone_map for pathfinding"""

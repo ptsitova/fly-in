@@ -46,7 +46,7 @@ def parse_zone(zone_str: str,
             y=y,
             color="none",
             zone_type="normal",
-            max_drones=1,
+            max_drones=1 if start_end_hub is not True else max_drones,
             )
 
     # --------------------------------------- Checks syntax around the metadata
